@@ -58,7 +58,10 @@ const birds = {
 };
 
 
-// Convert IUCN codes into readable labels
+// ========================================
+// Helper Functions
+// ========================================
+
 function getConservationStatus(code) {
     const statuses = {
         LC: "Least Concern",
@@ -76,7 +79,7 @@ function getConservationStatus(code) {
 }
 
 
-// Create an HTML card for one bird
+// Bird Card Generation
 function createBirdCard(id, bird) {
     const li = document.createElement("li");
 
@@ -110,6 +113,10 @@ function createBirdCard(id, bird) {
     detailsButton.type = "button";
     detailsButton.textContent = "View Details";
 
+    detailsButton.addEventListener("click", () => {
+        showBirdDetails(id, bird);
+    });
+
     // Assemble card
     li.append(
         checkbox,
@@ -123,13 +130,13 @@ function createBirdCard(id, bird) {
     return li;
 }
 
-
-// Render all birds into the list
+// Clear existing cards and render bird
 function renderBirds(birds) {
     const birdList = document.getElementById("bird-list");
 
     birdList.replaceChildren();
 
+    // Generate new cards
     for (const [id, bird] of Object.entries(birds)) {
         const card = createBirdCard(id, bird);
         birdList.appendChild(card);
@@ -137,6 +144,90 @@ function renderBirds(birds) {
 }
 
 
-document.addEventListener("DOMContentLoaded", () => {
-    renderBirds(birds);
-})
+// ========================================
+// Bird Details Modal
+// ========================================
+
+const modal = document.getElementById("bird-details-modal");
+
+let currentBirdId = null;
+
+
+function showBirdDetails(id, bird) {
+    currentBirdId = id;
+
+    // Bird name
+    document.getElementById("modal-bird-name").textContent =
+        bird.English_name;
+
+    // Scientific name
+    document.getElementById("modal-scientific-name").textContent =
+        bird.Scientific_name;
+
+    // Bird attributes
+    const birdInfo = document.getElementById("modal-bird-info");
+    birdInfo.replaceChildren();
+
+    const attributes = {
+        "Order": bird.Order,
+        "Family": bird.Family,
+        "Common Family": bird.Family_e,
+        "Conservation Status": getConservationStatus(bird.IUCN),
+        "Range": bird.Range || "Not available",
+        "Locality": bird.Locality || "Not available"
+    };
+
+    for (const [label, value] of Object.entries(attributes)) {
+        const dt = document.createElement("dt");
+        dt.textContent = label;
+
+        const dd = document.createElement("dd");
+        dd.textContent = value;
+
+        birdInfo.append(dt, dd);
+    }
+
+    // eBird link
+    const ebirdLink = document.getElementById("modal-ebird-link");
+
+    if (bird.eBird) {
+        ebirdLink.href =
+            `https://ebird.org/species/${encodeURIComponent(bird.eBird)}`;
+
+        ebirdLink.hidden = false;
+    } else {
+        ebirdLink.removeAttribute("href");
+        ebirdLink.hidden = true;
+    }
+
+    // Open modal
+    modal.showModal();
+}
+
+
+// Close button
+document.getElementById("modal-close").addEventListener("click", () => {
+    modal.close();
+});
+
+
+// Close when clicking outside the modal
+modal.addEventListener("click", (event) => {
+    if (event.target !== modal) return;
+
+    // Only close when the click is outside the dialog's content box
+    const rect = modal.getBoundingClientRect();
+
+    const outside =
+        event.clientX < rect.left ||
+        event.clientX > rect.right ||
+        event.clientY < rect.top ||
+        event.clientY > rect.bottom;
+
+    if (outside) {
+        modal.close();
+    }
+});
+
+
+renderBirds(birds);

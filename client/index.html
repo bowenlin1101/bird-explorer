@@ -6,7 +6,7 @@
     <script defer src="lab3.js"></script>
     <title>Bird Explorer</title>
     <link rel="stylesheet" href="styles.css">
-    <script src="lab3.js"></script>
+    <script defer src="lab3.js"></script>
   </head>
   <body>
 
@@ -56,6 +56,22 @@
           </ul>
         </section>
     </main>
+    <!-- Details modal-->
+    <dialog id="bird-details-modal">
+        <h2 id="modal-bird-name"></h2>
+        <p id="modal-scientific-name"></p>
+    
+        <dl id="modal-bird-info"></dl>
+    
+        <a id="modal-ebird-link" target="_blank" rel="noopener noreferrer">
+            View on eBird
+        </a>
+    
+        <div>
+            <button type="button" id="modal-add-to-list">Add to List</button>
+            <button type="button" id="modal-close">Close</button>
+        </div>
+    </dialog>
   </body>
 </html>
 
