@@ -40,10 +40,16 @@
         <section id="selection-section">
             <label>
                 <input type="checkbox" id="select-all">
-                Select All
+                Select All on Page
             </label>
-
-            <button type="button" id="add-selected">
+        
+            <span id="selection-count">0 birds selected</span>
+        
+            <button type="button" id="unselect-all" hidden>
+                Unselect All
+            </button>
+        
+            <button type="button" id="add-selected" disabled>
                 Add Selected to List
             </button>
         </section>

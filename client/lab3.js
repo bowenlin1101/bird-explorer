@@ -18,6 +18,65 @@ function getConservationStatus(code) {
     return statuses[code] || code;
 }
 
+const selectedBirdIds = new Set();
+
+function updateSelectionToolbar() {
+    const count = selectedBirdIds.size;
+
+    document.getElementById("selection-count").textContent =
+        `${count} bird${count === 1 ? "" : "s"} selected`;
+
+    document.getElementById("unselect-all").hidden = count === 0;
+
+    document.getElementById("add-selected").disabled = count === 0;
+
+    // Update Select All checkbox for the current page
+    const checkboxes = document.querySelectorAll(
+        '#bird-list input[name="selected-birds"]'
+    );
+
+    const selectAll = document.getElementById("select-all");
+
+    selectAll.checked =
+        checkboxes.length > 0 &&
+        [...checkboxes].every(checkbox => checkbox.checked);
+
+    selectAll.indeterminate =
+        [...checkboxes].some(checkbox => checkbox.checked) &&
+        !selectAll.checked;
+}
+
+document.getElementById("select-all").addEventListener("change", (event) => {
+    const checked = event.target.checked;
+
+    const checkboxes = document.querySelectorAll(
+        '#bird-list input[name="selected-birds"]'
+    );
+
+    checkboxes.forEach(checkbox => {
+        checkbox.checked = checked;
+
+        if (checked) {
+            selectedBirdIds.add(checkbox.value);
+        } else {
+            selectedBirdIds.delete(checkbox.value);
+        }
+    });
+
+    updateSelectionToolbar();
+});
+
+document.getElementById("unselect-all").addEventListener("click", () => {
+    selectedBirdIds.clear();
+
+    document.querySelectorAll(
+        '#bird-list input[name="selected-birds"]'
+    ).forEach(checkbox => {
+        checkbox.checked = false;
+    });
+
+    updateSelectionToolbar();
+});
 
 // Bird Card Generation
 function createBirdCard(id, bird) {
@@ -28,6 +87,19 @@ function createBirdCard(id, bird) {
     checkbox.type = "checkbox";
     checkbox.name = "selected-birds";
     checkbox.value = id;
+
+    // Restore selection when rendering a new page
+    checkbox.checked = selectedBirdIds.has(id);
+
+    checkbox.addEventListener("change", () => {
+        if (checkbox.checked) {
+            selectedBirdIds.add(id);
+        } else {
+            selectedBirdIds.delete(id);
+        }
+
+        updateSelectionToolbar();
+    });
 
     // Bird name
     const name = document.createElement("h4");
@@ -81,6 +153,7 @@ function renderBirds(birds) {
         const card = createBirdCard(id, bird);
         birdList.appendChild(card);
     }
+    updateSelectionToolbar();
 }
 
 
@@ -241,6 +314,7 @@ document.getElementById("search-form").addEventListener("submit", (event) => {
 document.getElementById("bird-search").addEventListener("input", (event) => {
     event.target.setCustomValidity("");
 });
+
 
 let currentPage = 1;
 let currentSearch = "";
