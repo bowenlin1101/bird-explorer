@@ -270,8 +270,125 @@ button:hover {
     background-color: #d5e0d7;
 }
 
-/*Pagination*/
 
+/* Add to list modal */
+
+#add-to-list-modal {
+    width: 90%;
+    max-width: 480px;
+    max-height: 85vh;
+    overflow-y: auto;
+
+    padding: 28px;
+    border: none;
+    border-radius: 12px;
+
+    background: white;
+    color: #263328;
+
+    box-shadow: 0 15px 50px rgba(0, 0, 0, 0.25);
+}
+
+#add-to-list-modal::backdrop {
+    background: rgba(0, 0, 0, 0.55);
+}
+
+#add-to-list-modal h2 {
+    margin: 0 0 8px;
+    color: #2d5a3d;
+    font-size: 24px;
+}
+
+#add-to-list-count {
+    margin: 0 0 24px;
+    color: #647067;
+    font-size: 14px;
+}
+
+/* Form layout */
+#create-list-form {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.form-group label {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+/* Inputs */
+#create-list-form input,
+#create-list-form textarea,
+#create-list-form select {
+    width: 100%;
+    padding: 12px;
+
+    border: 1px solid #ccd5cc;
+    border-radius: 6px;
+
+    font: inherit;
+    background-color: white;
+}
+
+#create-list-form input:focus,
+#create-list-form textarea:focus,
+#create-list-form select:focus {
+    outline: 2px solid #80a88a;
+    outline-offset: 1px;
+}
+
+#create-list-form textarea {
+    resize: vertical;
+    min-height: 80px;
+}
+
+/* New list fields */
+#new-list-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+#new-list-fields[hidden] {
+    display: none;
+}
+
+/* Footer */
+.modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 8px;
+}
+
+#cancel-create-list {
+    background-color: #e8eee9;
+    color: #263328;
+}
+
+#cancel-create-list:hover {
+    background-color: #d5e0d7;
+}
+
+/* Errors */
+#create-list-error {
+    color: #b42318;
+    font-size: 14px;
+    margin: 0;
+}
+
+#create-list-error[hidden] {
+    display: none;
+}
+
+/*Pagination*/
 #pagination {
     display: flex;
     justify-content: center;
@@ -345,5 +462,10 @@ button:hover {
     #bird-details-modal > div {
         padding: 16px 20px;
         flex-wrap: wrap;
+    }
+
+    /* Add to list modal*/
+    #add-to-list-modal {
+        padding: 20px;
     }
 }

@@ -74,9 +74,65 @@
         </a>
     
         <div>
-            <button type="button" id="modal-add-to-list">Add to List</button>
             <button type="button" id="modal-close">Close</button>
         </div>
+    </dialog>
+
+    <dialog id="add-to-list-modal">
+        <h2>Add Birds to List</h2>
+    
+        <p id="add-to-list-count"></p>
+    
+        <form id="create-list-form">
+    
+            <!-- Select existing list or create new -->
+            <div class="form-group">
+                <label for="list-select">Select List</label>
+    
+                <select id="list-select" required>
+                    <option value="" disabled selected>Select a list...</option>
+                    <option value="new">+ Create New List</option>
+                </select>
+            </div>
+    
+            <!-- Only visible when creating a new list -->
+            <div id="new-list-fields" hidden>
+    
+                <div class="form-group">
+                    <label for="list-name">List Name</label>
+                    <input
+                        type="text"
+                        id="list-name"
+                        maxlength="100"
+                    >
+                </div>
+    
+                <div class="form-group">
+                    <label for="list-description">
+                        Description (Optional)
+                    </label>
+                    <textarea
+                        id="list-description"
+                        maxlength="500"
+                        rows="3"
+                    ></textarea>
+                </div>
+    
+            </div>
+    
+            <p id="create-list-error" role="alert" hidden></p>
+    
+            <div class="modal-actions">
+                <button type="button" id="cancel-create-list">
+                    Cancel
+                </button>
+    
+                <button type="submit" id="submit-create-list">
+                    Add Birds
+                </button>
+            </div>
+    
+        </form>
     </dialog>
   </body>
 </html>

@@ -242,6 +242,95 @@ modal.addEventListener("click", (event) => {
     }
 });
 
+document.getElementById("add-selected").addEventListener("click", () => {
+    openAddToListModal();
+});
+
+document.getElementById("cancel-create-list").addEventListener("click", () => {
+    addToListModal.close();
+});
+
+const addToListModal = document.getElementById("add-to-list-modal");
+
+async function openAddToListModal() {
+    if (selectedBirdIds.size === 0) {
+        return;
+    }
+
+    document.getElementById("add-to-list-count").textContent =
+        `${selectedBirdIds.size} bird(s) selected`;
+
+    document.getElementById("create-list-form").reset();
+
+    document.getElementById("new-list-fields").hidden = true;
+    document.getElementById("list-name").required = false;
+
+    document.getElementById("create-list-error").hidden = true;
+
+    const submitButton = document.getElementById("submit-create-list");
+    submitButton.textContent = "Add Birds";
+
+    // Open immediately, then retrieve lists
+    addToListModal.showModal();
+
+    try {
+        submitButton.disabled = true;
+
+        await loadListOptions();
+
+    } catch (error) {
+        const errorElement = document.getElementById("create-list-error");
+
+        errorElement.textContent = error.message;
+        errorElement.hidden = false;
+
+    } finally {
+        submitButton.disabled = false;
+    }
+}
+
+async function loadListOptions() {
+    const select = document.getElementById("list-select");
+
+    // Clear existing options
+    select.replaceChildren();
+
+    // Placeholder
+    const placeholder = new Option("Select a list...", "");
+    placeholder.disabled = true;
+    placeholder.selected = true;
+    select.add(placeholder);
+
+    // Retrieve existing lists
+    const response = await fetch("api/lists");
+
+    if (!response.ok) {
+        throw new Error("Failed to retrieve lists");
+    }
+
+    const lists = await response.json();
+
+    for (const list of lists) {
+        select.add(new Option(list.name, list.id));
+    }
+
+    // Create new list option
+    select.add(new Option("+ Create New List", "new"));
+}
+
+document.getElementById("list-select").addEventListener("change", (event) => {
+    const creatingNew = event.target.value === "new";
+
+    const fields = document.getElementById("new-list-fields");
+    const nameInput = document.getElementById("list-name");
+    const submitButton = document.getElementById("submit-create-list");
+
+    fields.hidden = !creatingNew;
+    nameInput.required = creatingNew;
+
+    submitButton.textContent = creatingNew ? "Create List" : "Add Birds";
+});
+
 function renderPagination(pagination) {
     const nav = document.getElementById("pagination");
     nav.replaceChildren();
