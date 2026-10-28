@@ -1,63 +1,3 @@
-// Temporary bird data
-const birds = {
-    "40329BB6": {
-        "Order": "Struthioniformes",
-        "Family": "Struthionidae",
-        "Family_e": "Ostriches",
-        "Scientific_name": "Struthio molybdophanes",
-        "English_name": "Somali Ostrich",
-        "Range": "desert to savanna plains of northeastern Africa, from northern Ethiopia, Djibouti, and Somalia southward through far southeastern South Sudan, and southeastern Kenya",
-        "IUCN": "VU",
-        "eBird": "ostric3",
-        "Locality": "Somaliland."
-    },
-    "2247CB05": {
-        "Order": "Struthioniformes",
-        "Family": "Struthionidae",
-        "Family_e": "Ostriches",
-        "Scientific_name": "Struthio camelus",
-        "English_name": "Common Ostrich",
-        "Range": "",
-        "IUCN": "LC",
-        "eBird": "ostric2",
-        "Locality": "Syria, Arabia, Lybia, Africa. Restricted type locality, North Africa, Rothschild, supra p. 83; further restricted to Sennar, Stresemann, Orn. Monatsb., 34, 1926, p. 139."
-    },
-    "FD2456D5": {
-        "Order": "Casuariiformes",
-        "Family": "Casuariidae",
-        "Family_e": "Emu and Cassowaries",
-        "Scientific_name": "Dromaius novaehollandiae",
-        "English_name": "Emu",
-        "Range": "",
-        "IUCN": "NE",
-        "eBird": "emu1",
-        "Locality": "Novae Hollandiae, restricted to Sydney, NSW (fide Mathews, 1910a, The Birds of Australia 1: 3)"
-    },
-    "8B9D93D8": {
-        "Order": "Casuariiformes",
-        "Family": "Casuariidae",
-        "Family_e": "Emu and Cassowaries",
-        "Scientific_name": "Casuarius casuarius",
-        "English_name": "Southern Cassowary",
-        "Range": "New Guinea, including Aru Islands (off southwestern New Guinea) and northeastern Australia (northern Cape York Peninsula)",
-        "IUCN": "LC",
-        "eBird": "soucas1",
-        "Locality": "Asia, Sumatra, Moluccas, Banda; Ceram, 'corrected type locality, Rothschild, 1900, Trans. Zool. Soc. London, 15, p. 115."
-    },
-    "7751E0D1": {
-        "Order": "Casuariiformes",
-        "Family": "Casuariidae",
-        "Family_e": "Emu and Cassowaries",
-        "Scientific_name": "Casuarius bennetti",
-        "English_name": "Dwarf Cassowary",
-        "Range": "",
-        "IUCN": "LC",
-        "eBird": "dwacas1",
-        "Locality": "New Britain."
-    }
-};
-
-
 // ========================================
 // Helper Functions
 // ========================================
@@ -230,4 +170,20 @@ modal.addEventListener("click", (event) => {
 });
 
 
-renderBirds(birds);
+async function loadBirds() {
+    try {
+        const response = await fetch("/api/birds");
+
+        if (!response.ok) {
+            throw new Error(`HTTP error: ${response.status}`);
+        }
+
+        const birds = await response.json();
+
+        renderBirds(birds);
+    } catch (error) {
+        console.error("Failed to load birds:", error);
+    }
+}
+
+loadBirds();

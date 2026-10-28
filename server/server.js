@@ -10,6 +10,8 @@ const birds = JSON.parse(
     fs.readFileSync(path.join(__dirname, "data", "avilist.json"), "utf8")
 );
 
+app.use(express.static(path.join(__dirname, "../client")));
+
 // GET first 20 birds
 app.get("/api/birds", (req, res) => {
     const first20 = Object.fromEntries(
