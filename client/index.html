@@ -4,8 +4,55 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <script defer src="lab3.js"></script>
-    <title>SE 3316 - Lab 3</title>
+    <title>Bird Explorer</title>
   </head>
   <body>
+
+    <header>
+      <h1>Bird Explorer</h1>
+
+      <nav>
+          <a href="/">Explore Birds</a>
+      </nav>
+    </header>
+
+    <main>
+        <h2>Explore Birds</h2>
+
+        <!-- Search -->
+        <section id="search-section">
+            <form id="search-form">
+                <label for="bird-search">Search Birds</label>
+                <input
+                    type="search"
+                    id="bird-search"
+                    name="search"
+                    placeholder="Search by name..."
+                >
+                <button type="submit">Search</button>
+            </form>
+        </section>
+
+        <!-- Bird Selection -->
+        <section id="selection-section">
+            <label>
+                <input type="checkbox" id="select-all">
+                Select All
+            </label>
+
+            <button type="button" id="add-selected">
+                Add Selected to List
+            </button>
+        </section>
+
+        <!-- Bird Results -->
+        <section id="birds-section">
+            <h3>Birds</h3>
+
+            <ul id="bird-list">
+            </ul>
+        </section>
+    </main>
   </body>
 </html>
+
