@@ -1,6 +1,7 @@
 const express = require("express");
 const fs = require("fs");
 const path = require("path");
+const { randomUUID } = require("crypto");
 
 const app = express();
 const PORT = 8080;
@@ -19,10 +20,17 @@ birdEntries.sort(([idA, a], [idB, b]) =>
     idA.localeCompare(idB)
 );
 
+//Access file that saves list data
+const listsPath = path.join(__dirname, "data", "lists.json");
+
+// Load lists into memory
+let lists = JSON.parse(fs.readFileSync(listsPath, "utf8"));
+
 
 // Serve frontend from client/
 app.use(express.static(path.join(__dirname, "../client")));
 
+app.use(express.json());
 
 // ========================================
 // GET /api/birds
@@ -68,6 +76,54 @@ app.get("/api/birds", (req, res) => {
             totalPages
         }
     });
+});
+
+app.post("/api/lists", (req, res) => {
+    const { name, description = "", birdIds = [] } = req.body ?? {};
+
+    // Validate name
+    if (typeof name !== "string" || !name.trim() || name.length > 100) {
+        return res.status(400).json({
+            error: "List name must be between 1 and 100 characters"
+        });
+    }
+
+    // Validate description
+    if (typeof description !== "string" || description.length > 500) {
+        return res.status(400).json({
+            error: "Description cannot exceed 500 characters"
+        });
+    }
+
+    // Validate bird IDs
+    if (
+        !Array.isArray(birdIds) ||
+        !birdIds.every(id => typeof id === "string" && Object.hasOwn(birds, id))
+    ) {
+        return res.status(400).json({
+            error: "Invalid bird IDs"
+        });
+    }
+
+    // Create list
+    const newList = {
+        id: randomUUID(),
+        name: name.trim(),
+        description: description.trim(),
+        birdIds: [...new Set(birdIds)],
+        comments: []
+    };
+
+    lists.push(newList);
+
+    // Persist changes
+    fs.writeFileSync(listsPath, JSON.stringify(lists, null, 2));
+
+    res.status(201).json(newList);
+});
+
+app.get("/api/lists", (req, res) => {
+    res.json(lists);
 });
 
 //Start server
