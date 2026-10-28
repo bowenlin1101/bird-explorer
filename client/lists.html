@@ -37,6 +37,44 @@
     
         <h3>Birds</h3>
         <ul id="modal-list-birds"></ul>
+
+        <section id="comments-section">
+            <h3>Comments (<span id="comment-count">0</span>)</h3>
+        
+            <div id="comments-container">
+                <!-- Comments generated dynamically -->
+            </div>
+        
+            <h4>Leave a Comment</h4>
+        
+            <form id="comment-form">
+                <div class="form-group">
+                    <label for="comment-author">Your Name</label>
+                    <input
+                        type="text"
+                        id="comment-author"
+                        maxlength="50"
+                        required
+                    >
+                </div>
+        
+                <div class="form-group">
+                    <label for="comment-text">Comment</label>
+                    <textarea
+                        id="comment-text"
+                        maxlength="1000"
+                        rows="3"
+                        required
+                    ></textarea>
+                </div>
+        
+                <p id="comment-error" role="alert" hidden></p>
+        
+                <button type="submit" id="post-comment">
+                    Post Comment
+                </button>
+            </form>
+        </section>
     
         <div class="modal-actions">
             <button type="button" id="save-list" disabled>Save List</button>

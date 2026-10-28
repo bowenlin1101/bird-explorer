@@ -245,6 +245,66 @@ app.delete("/api/lists/:id", (req, res) => {
     }
 });
 
+
+app.post("/api/lists/:id/comments", (req, res) => {
+    // Find the list
+    const listIndex = lists.findIndex(list => list.id === req.params.id);
+
+    if (listIndex === -1) {
+        return res.status(404).json({
+            error: "List not found"
+        });
+    }
+
+    const { author, text } = req.body ?? {};
+
+    // Validate comment
+    if (
+        typeof author !== "string" ||
+        author.trim().length === 0 ||
+        author.trim().length > 50 ||
+        typeof text !== "string" ||
+        text.trim().length === 0 ||
+        text.trim().length > 1000
+    ) {
+        return res.status(400).json({
+            error: "Author must be 1–50 characters and comment must be 1–1000 characters"
+        });
+    }
+
+    // Create the comment
+    const newComment = {
+        id: randomUUID(),
+        author: author.trim(),
+        text: text.trim(),
+        createdAt: new Date().toISOString()
+    };
+
+    // Update the list
+    const updatedList = {
+        ...lists[listIndex],
+        comments: [...lists[listIndex].comments, newComment]
+    };
+
+    const updatedLists = [...lists];
+    updatedLists[listIndex] = updatedList;
+
+    // Save to disk
+    try {
+        fs.writeFileSync(listsPath, JSON.stringify(updatedLists, null, 2));
+        lists = updatedLists;
+
+        return res.status(201).json(newComment);
+
+    } catch (error) {
+        console.error("Failed to save comment:", error);
+
+        return res.status(500).json({
+            error: "Failed to save comment"
+        });
+    }
+});
+
 //Start server
 app.listen(PORT, () => {
     console.log(`Bird Explorer running at http://localhost:${PORT}`);

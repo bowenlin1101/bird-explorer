@@ -554,6 +554,91 @@ button:hover {
     opacity: 1;
 }
 
+/* Comments Section */
+#comments-section {
+    margin-top: 24px;
+    padding-top: 20px;
+    border-top: 1px solid #e0e7e0;
+}
+
+#comments-section h3 {
+    margin: 0 0 16px;
+    color: #2d5a3d;
+}
+
+#comments-section h4 {
+    margin: 24px 0 12px;
+    color: #2d5a3d;
+}
+
+/* Scrollable comments */
+#comments-container {
+    max-height: 280px;
+    overflow-y: auto;
+    padding-right: 8px;
+}
+
+.comment {
+    padding: 14px 0;
+    border-bottom: 1px solid #e0e7e0;
+}
+
+.comment-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    font-size: 13px;
+}
+
+.comment-author {
+    color: #2d5a3d;
+}
+
+.comment-header time {
+    color: #647067;
+}
+
+.comment-text {
+    margin: 8px 0 0;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/* Comment form */
+#comment-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+#comment-form input,
+#comment-form textarea {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #ccd5cc;
+    border-radius: 6px;
+    font: inherit;
+}
+
+#comment-form textarea {
+    resize: vertical;
+}
+
+#post-comment {
+    align-self: flex-end;
+}
+
+#comment-error {
+    color: #b42318;
+    margin: 0;
+}
+
+#comment-error[hidden] {
+    display: none;
+}
+
 /* Responsive Web Design*/
 @media (max-width: 600px) {
     /*Main Page*/

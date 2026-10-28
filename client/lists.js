@@ -105,6 +105,7 @@ async function showListDetails(id) {
         }
 
         const list = await response.json();
+        renderComments(list.comments);
 
         currentListId = list.id;
         removedBirdIds.clear()
@@ -276,6 +277,125 @@ document.getElementById("save-list").addEventListener("click", async () => {
         saveButton.disabled = false;
     }
 });
+
+function renderComments(comments) {
+    const container = document.getElementById("comments-container");
+    const count = document.getElementById("comment-count");
+
+    container.replaceChildren();
+    count.textContent = comments.length;
+
+    if (comments.length === 0) {
+        const message = document.createElement("p");
+        message.textContent = "No comments yet. Be the first to comment!";
+        container.appendChild(message);
+        return;
+    }
+
+    // Display newest comments first
+    const sortedComments = [...comments].sort(
+        (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
+    );
+
+    for (const comment of sortedComments) {
+        const article = document.createElement("article");
+        article.classList.add("comment");
+
+        const header = document.createElement("div");
+        header.classList.add("comment-header");
+
+        const author = document.createElement("strong");
+        author.classList.add("comment-author");
+        author.textContent = comment.author;
+
+        const date = document.createElement("time");
+        date.dateTime = comment.createdAt;
+        date.textContent = new Date(comment.createdAt).toLocaleString();
+
+        header.append(author, date);
+
+        const text = document.createElement("p");
+        text.classList.add("comment-text");
+        text.textContent = comment.text;
+
+        article.append(header, text);
+        container.appendChild(article);
+    }
+}
+
+document.getElementById("comment-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    if (!currentListId) return;
+
+    const author = document.getElementById("comment-author").value.trim();
+    const text = document.getElementById("comment-text").value.trim();
+
+    const errorElement = document.getElementById("comment-error");
+    const submitButton = document.getElementById("post-comment");
+
+    errorElement.hidden = true;
+
+    // Validate inputs
+    if (author.length === 0 || author.length > 50) {
+        errorElement.textContent = "Name must be between 1 and 50 characters.";
+        errorElement.hidden = false;
+        return;
+    }
+
+    if (text.length === 0 || text.length > 1000) {
+        errorElement.textContent = "Comment must be between 1 and 1000 characters.";
+        errorElement.hidden = false;
+        return;
+    }
+
+    submitButton.disabled = true;
+
+    try {
+        const response = await fetch(
+            `api/lists/${encodeURIComponent(currentListId)}/comments`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    author,
+                    text
+                })
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error(`Failed to post comment (HTTP ${response.status})`);
+        }
+
+        // Clear only the comment text so the user can comment again
+        document.getElementById("comment-text").value = "";
+
+        // Refresh comments without resetting pending bird removals
+        const listResponse = await fetch(
+            `api/lists/${encodeURIComponent(currentListId)}`
+        );
+
+        if (!listResponse.ok) {
+            throw new Error("Comment posted, but failed to refresh comments");
+        }
+
+        const list = await listResponse.json();
+        renderComments(list.comments);
+
+    } catch (error) {
+        console.error("Failed to post comment:", error);
+
+        errorElement.textContent = error.message;
+        errorElement.hidden = false;
+
+    } finally {
+        submitButton.disabled = false;
+    }
+});
+
 
 // ========================================
 // Initialize
