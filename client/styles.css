@@ -270,6 +270,24 @@ button:hover {
     background-color: #d5e0d7;
 }
 
+/*Pagination*/
+
+#pagination {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 32px 0;
+}
+
+#pagination button {
+    min-width: 40px;
+}
+
+#pagination button:disabled {
+    background-color: #a5b8aa;
+    cursor: default;
+}
 
 /* Responsive Web Design*/
 @media (max-width: 600px) {

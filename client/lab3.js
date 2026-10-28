@@ -169,6 +169,53 @@ modal.addEventListener("click", (event) => {
     }
 });
 
+function renderPagination(pagination) {
+    const nav = document.getElementById("pagination");
+    nav.replaceChildren();
+
+    const { page, totalPages } = pagination;
+
+    // Previous button
+    if (page > 1) {
+        nav.appendChild(createPageButton("← Previous", page - 1));
+    }
+
+    // Calculate visible page range
+    let start = Math.max(1, page - 2);
+    let end = Math.min(totalPages, start + 4);
+
+    start = Math.max(1, end - 4);
+
+    // Numbered page buttons
+    for (let i = start; i <= end; i++) {
+        const button = createPageButton(i, i);
+
+        if (i === page) {
+            button.disabled = true;
+            button.setAttribute("aria-current", "page");
+        }
+
+        nav.appendChild(button);
+    }
+
+    // Next button
+    if (page < totalPages) {
+        nav.appendChild(createPageButton("Next →", page + 1));
+    }
+}
+
+function createPageButton(label, page) {
+    const button = document.createElement("button");
+
+    button.type = "button";
+    button.textContent = label;
+
+    button.addEventListener("click", () => {
+        loadBirds(page);
+    });
+
+    return button;
+}
 
 // Get birds from the backend
 async function loadBirds(page = 1, search = "") {
@@ -187,6 +234,7 @@ async function loadBirds(page = 1, search = "") {
         const result = await response.json();
 
         renderBirds(result.data);
+        renderPagination(result.pagination);
 
     } catch (error) {
         console.error("Failed to load birds:", error);
