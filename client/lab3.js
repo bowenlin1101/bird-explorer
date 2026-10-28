@@ -381,8 +381,18 @@ document.getElementById("create-list-form").addEventListener("submit", async (ev
                     birdIds: [...selectedBirdIds]
                 })
             });
-        }
 
+        } else {
+            response = await fetch(`api/lists/${encodeURIComponent(selectedList)}`, {
+                method: "PATCH",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    birdIds: [...selectedBirdIds]
+                })
+            });
+        }
         const result = await response.json();
 
         if (!response.ok) {

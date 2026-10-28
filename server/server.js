@@ -78,6 +78,10 @@ app.get("/api/birds", (req, res) => {
     });
 });
 
+app.get("/api/lists", (req, res) => {
+    res.json(lists);
+});
+
 app.post("/api/lists", (req, res) => {
     const { name, description = "", birdIds = [] } = req.body ?? {};
 
@@ -122,8 +126,64 @@ app.post("/api/lists", (req, res) => {
     res.status(201).json(newList);
 });
 
-app.get("/api/lists", (req, res) => {
-    res.json(lists);
+app.patch("/api/lists/:id", (req, res) => {
+
+    // Find the existing list
+    const listIndex = lists.findIndex(list => list.id === req.params.id);
+
+    if (listIndex === -1) {
+        return res.status(404).json({
+            error: "List not found"
+        });
+    }
+
+    // Retrieve bird IDs from the request
+    const birdIds = req.body?.birdIds;
+
+    // Validate bird IDs
+    if (
+        !Array.isArray(birdIds) ||
+        !birdIds.every(id =>
+            typeof id === "string" && Object.hasOwn(birds, id)
+        )
+    ) {
+        return res.status(400).json({
+            error: "Invalid bird IDs"
+        });
+    }
+
+    // Merge existing and new bird IDs, removing duplicates
+    const updatedBirdIds = [
+        ...new Set([
+            ...lists[listIndex].birdIds,
+            ...birdIds
+        ])
+    ];
+
+    // Create the updated list
+    const updatedList = {
+        ...lists[listIndex],
+        birdIds: updatedBirdIds
+    };
+
+    // Update the lists array
+    const updatedLists = [...lists];
+    updatedLists[listIndex] = updatedList;
+
+    // Save changes to disk
+    try {
+        fs.writeFileSync(listsPath, JSON.stringify(updatedLists, null, 2));
+        lists = updatedLists;
+
+        return res.json(updatedList);
+
+    } catch (error) {
+        console.error("Failed to update list:", error);
+
+        return res.status(500).json({
+            error: "Failed to save list"
+        });
+    }
 });
 
 //Start server
