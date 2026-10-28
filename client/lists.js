@@ -106,6 +106,9 @@ async function showListDetails(id) {
         const list = await response.json();
 
         currentListId = list.id;
+        removedBirdIds.clear()
+
+        document.getElementById("save-list").disabled = true;
 
         // Display list information
         document.getElementById("modal-list-name").textContent =
@@ -120,6 +123,9 @@ async function showListDetails(id) {
 
         for (const bird of list.birds) {
             const li = document.createElement("li");
+            li.classList.add("list-bird");
+        
+            const info = document.createElement("div");
         
             const name = document.createElement("strong");
             name.textContent = bird.English_name;
@@ -127,7 +133,38 @@ async function showListDetails(id) {
             const scientificName = document.createElement("p");
             scientificName.textContent = bird.Scientific_name;
         
-            li.append(name, scientificName);
+            info.append(name, scientificName);
+        
+            const toggleButton = document.createElement("button");
+            toggleButton.type = "button";
+            toggleButton.textContent = "−";
+            toggleButton.classList.add("remove-bird");
+            toggleButton.setAttribute("aria-label", `Remove ${bird.English_name}`);
+        
+            toggleButton.addEventListener("click", () => {
+                if (removedBirdIds.has(bird.id)) {
+                    // Restore the bird
+                    removedBirdIds.delete(bird.id);
+        
+                    li.classList.remove("marked-for-removal");
+                    toggleButton.textContent = "−";
+                    toggleButton.setAttribute("aria-label", `Remove ${bird.English_name}`);
+        
+                } else {
+                    // Mark bird for removal
+                    removedBirdIds.add(bird.id);
+        
+                    li.classList.add("marked-for-removal");
+                    toggleButton.textContent = "+";
+                    toggleButton.setAttribute("aria-label", `Restore ${bird.English_name}`);
+                }
+        
+                // Save button only enabled when changes exist
+                document.getElementById("save-list").disabled =
+                    removedBirdIds.size === 0;
+            });
+        
+            li.append(info, toggleButton);
             birdContainer.appendChild(li);
         }
 
@@ -190,6 +227,8 @@ document.getElementById("delete-list").addEventListener("click", async () => {
         deleteButton.disabled = false;
     }
 });
+
+let removedBirdIds = new Set();
 
 // ========================================
 // Initialize

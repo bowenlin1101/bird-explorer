@@ -505,6 +505,55 @@ button:hover {
     background-color: #a93226;
 }
 
+#modal-list-birds .list-bird {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 12px;
+    border-bottom: 1px solid #e0e7e0;
+}
+
+.list-bird p {
+    margin: 4px 0 0;
+    color: #647067;
+    font-style: italic;
+}
+
+.list-bird .remove-bird {
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border-radius: 6px;
+    background: #e8eee9;
+    color: #2d5a3d;
+    font-size: 22px;
+}
+
+/* Fade birds marked for removal */
+.list-bird.marked-for-removal {
+    background: #f0f0f0;
+}
+
+.list-bird.marked-for-removal > div {
+    opacity: 0.35;
+    text-decoration: line-through;
+}
+
+.list-bird.marked-for-removal .remove-bird {
+    background: #2d5a3d;
+    color: white;
+}
+
+/* Disabled Save button */
+#save-list:disabled {
+    background: #d1d5db;
+    color: #6b7280;
+    cursor: not-allowed;
+    opacity: 1;
+}
+
 /* Responsive Web Design*/
 @media (max-width: 600px) {
     /*Main Page*/
