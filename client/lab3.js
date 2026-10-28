@@ -170,20 +170,28 @@ modal.addEventListener("click", (event) => {
 });
 
 
-async function loadBirds() {
+// Get birds from the backend
+async function loadBirds(page = 1, search = "") {
     try {
-        const response = await fetch("/api/birds");
+        const params = new URLSearchParams({
+            page,
+            search
+        });
+
+        const response = await fetch(`api/birds?${params}`);
 
         if (!response.ok) {
             throw new Error(`HTTP error: ${response.status}`);
         }
 
-        const birds = await response.json();
+        const result = await response.json();
 
-        renderBirds(birds);
+        renderBirds(result.data);
+
     } catch (error) {
         console.error("Failed to load birds:", error);
     }
 }
 
+// Load the first page when the website opens
 loadBirds();
