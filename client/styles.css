@@ -406,6 +406,43 @@ button:hover {
     cursor: default;
 }
 
+/* Saved Lists */
+
+#lists-container {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+#lists-container li {
+    background-color: white;
+    border: 1px solid #e0e7e0;
+    border-radius: 8px;
+
+    padding: 20px;
+    margin-bottom: 12px;
+}
+
+#lists-container li:hover {
+    border-color: #80a88a;
+}
+
+#lists-container h4 {
+    font-size: 18px;
+    margin: 0 0 8px;
+    color: #2d5a3d;
+}
+
+#lists-container p {
+    font-size: 14px;
+    color: #647067;
+    margin: 6px 0;
+}
+
+#lists-container button {
+    margin-top: 12px;
+}
+
 /* Responsive Web Design*/
 @media (max-width: 600px) {
     /*Main Page*/
