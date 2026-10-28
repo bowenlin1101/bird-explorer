@@ -149,6 +149,48 @@ document.getElementById("close-list-modal").addEventListener("click", () => {
     listModal.close();
 });
 
+document.getElementById("delete-list").addEventListener("click", async () => {
+
+    if (!currentListId) return;
+
+    // Ask user to confirm deletion
+    const confirmed = confirm(
+        "Are you sure you want to delete this list? This cannot be undone."
+    );
+
+    if (!confirmed) return;
+
+    const deleteButton = document.getElementById("delete-list");
+    deleteButton.disabled = true;
+
+    try {
+        const response = await fetch(
+            `api/lists/${encodeURIComponent(currentListId)}`,
+            {
+                method: "DELETE"
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error(`Failed to delete list (HTTP ${response.status})`);
+        }
+
+        // Close modal
+        listModal.close();
+        currentListId = null;
+
+        // Refresh displayed lists
+        await loadLists();
+
+    } catch (error) {
+        console.error("Failed to delete list:", error);
+        alert("Failed to delete list. Please try again.");
+
+    } finally {
+        deleteButton.disabled = false;
+    }
+});
+
 // ========================================
 // Initialize
 // ========================================

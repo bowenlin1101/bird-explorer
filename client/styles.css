@@ -494,6 +494,17 @@ button:hover {
     margin-top: 24px;
 }
 
+/* Delete List Button */
+#delete-list {
+    background-color: #c0392b;
+    color: white;
+    margin-right: auto;
+}
+
+#delete-list:hover {
+    background-color: #a93226;
+}
+
 /* Responsive Web Design*/
 @media (max-width: 600px) {
     /*Main Page*/

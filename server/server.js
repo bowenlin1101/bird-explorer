@@ -209,6 +209,35 @@ app.patch("/api/lists/:id", (req, res) => {
     }
 });
 
+app.delete("/api/lists/:id", (req, res) => {
+    const listIndex = lists.findIndex(list => list.id === req.params.id);
+
+    if (listIndex === -1) {
+        return res.status(404).json({
+            error: "List not found"
+        });
+    }
+
+    // Remove the list
+    const updatedLists = lists.filter(list => list.id !== req.params.id);
+
+    // Save updated lists
+    try {
+        fs.writeFileSync(listsPath, JSON.stringify(updatedLists, null, 2));
+
+        lists = updatedLists;
+
+        return res.status(204).end();
+
+    } catch (error) {
+        console.error("Failed to delete list:", error);
+
+        return res.status(500).json({
+            error: "Failed to delete list"
+        });
+    }
+});
+
 //Start server
 app.listen(PORT, () => {
     console.log(`Bird Explorer running at http://localhost:${PORT}`);
