@@ -217,8 +217,35 @@ function createPageButton(label, page) {
     return button;
 }
 
-// Get birds from the backend
-async function loadBirds(page = 1, search = "") {
+document.getElementById("search-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+
+    const input = document.getElementById("bird-search");
+    const search = input.value.trim();
+
+    // Validate search length
+    if (search.length > 100) {
+        input.setCustomValidity("Search cannot exceed 100 characters.");
+        input.reportValidity();
+        return;
+    }
+
+    // Clear any previous validation errors
+    input.setCustomValidity("");
+
+    // Search from the first page
+    loadBirds(1, search);
+});
+
+// Clear validation errors when the input changes
+document.getElementById("bird-search").addEventListener("input", (event) => {
+    event.target.setCustomValidity("");
+});
+
+let currentPage = 1;
+let currentSearch = "";
+
+async function loadBirds(page = 1, search = currentSearch) {
     try {
         const params = new URLSearchParams({
             page,
@@ -232,6 +259,10 @@ async function loadBirds(page = 1, search = "") {
         }
 
         const result = await response.json();
+
+        // Save current state
+        currentPage = page;
+        currentSearch = search;
 
         renderBirds(result.data);
         renderPagination(result.pagination);
