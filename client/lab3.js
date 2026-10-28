@@ -331,6 +331,88 @@ document.getElementById("list-select").addEventListener("change", (event) => {
     submitButton.textContent = creatingNew ? "Create List" : "Add Birds";
 });
 
+document.getElementById("create-list-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    const selectedList = document.getElementById("list-select").value;
+
+    const name = document.getElementById("list-name").value.trim();
+    const description = document.getElementById("list-description").value.trim();
+
+    const errorElement = document.getElementById("create-list-error");
+    const submitButton = document.getElementById("submit-create-list");
+
+    errorElement.hidden = true;
+
+    if (!selectedList) {
+        errorElement.textContent = "Please select a list.";
+        errorElement.hidden = false;
+        return;
+    }
+
+    const creatingNew = selectedList === "new";
+
+    if (creatingNew && (name.length === 0 || name.length > 100)) {
+        errorElement.textContent = "List name must be between 1 and 100 characters.";
+        errorElement.hidden = false;
+        return;
+    }
+
+    if (creatingNew && description.length > 500) {
+        errorElement.textContent = "Description cannot exceed 500 characters.";
+        errorElement.hidden = false;
+        return;
+    }
+
+    submitButton.disabled = true;
+
+    try {
+        let response;
+
+        if (creatingNew) {
+            response = await fetch("api/lists", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    name,
+                    description,
+                    birdIds: [...selectedBirdIds]
+                })
+            });
+        }
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.error || "Failed to save birds");
+        }
+
+        addToListModal.close();
+
+        // Clear selected birds
+        selectedBirdIds.clear();
+
+        document.querySelectorAll(
+            '#bird-list input[name="selected-birds"]'
+        ).forEach(checkbox => {
+            checkbox.checked = false;
+        });
+
+        updateSelectionToolbar();
+
+        alert("Birds added successfully!");
+
+    } catch (error) {
+        errorElement.textContent = error.message;
+        errorElement.hidden = false;
+
+    } finally {
+        submitButton.disabled = false;
+    }
+});
+
 function renderPagination(pagination) {
     const nav = document.getElementById("pagination");
     nav.replaceChildren();
