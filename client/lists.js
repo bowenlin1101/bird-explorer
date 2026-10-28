@@ -23,8 +23,9 @@ function createListCard(list) {
     viewButton.type = "button";
     viewButton.textContent = "View List";
 
-    // We'll implement list details later
-    viewButton.disabled = true;
+    viewButton.addEventListener("click", () => {
+        showListDetails(list.id);
+    });
 
     li.append(
         name,
@@ -90,6 +91,63 @@ async function loadLists() {
     }
 }
 
+const listModal = document.getElementById("list-details-modal");
+
+let currentListId = null;
+
+async function showListDetails(id) {
+    try {
+        const response = await fetch(`api/lists/${encodeURIComponent(id)}`);
+
+        if (!response.ok) {
+            throw new Error("Failed to retrieve list");
+        }
+
+        const list = await response.json();
+
+        currentListId = list.id;
+
+        // Display list information
+        document.getElementById("modal-list-name").textContent =
+            list.name;
+
+        document.getElementById("modal-list-description").textContent =
+            list.description || "No description";
+
+        // Display bird IDs temporarily
+        const birdContainer = document.getElementById("modal-list-birds");
+        birdContainer.replaceChildren();
+
+        for (const bird of list.birds) {
+            const li = document.createElement("li");
+        
+            const name = document.createElement("strong");
+            name.textContent = bird.English_name;
+        
+            const scientificName = document.createElement("p");
+            scientificName.textContent = bird.Scientific_name;
+        
+            li.append(name, scientificName);
+            birdContainer.appendChild(li);
+        }
+
+        if (list.birds.length === 0) {
+            const li = document.createElement("li");
+            li.textContent = "No birds in this list.";
+            birdContainer.appendChild(li);
+        }
+
+        listModal.showModal();
+
+    } catch (error) {
+        console.error("Failed to load list:", error);
+        alert("Failed to load list details.");
+    }
+}
+
+document.getElementById("close-list-modal").addEventListener("click", () => {
+    listModal.close();
+});
 
 // ========================================
 // Initialize

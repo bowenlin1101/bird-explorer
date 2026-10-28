@@ -82,6 +82,29 @@ app.get("/api/lists", (req, res) => {
     res.json(lists);
 });
 
+app.get("/api/lists/:id", (req, res) => {
+    const list = lists.find(list => list.id === req.params.id);
+
+    if (!list) {
+        return res.status(404).json({
+            error: "List not found"
+        });
+    }
+
+    // Retrieve bird information using the stored IDs
+    const listBirds = list.birdIds
+        .filter(id => Object.hasOwn(birds, id))
+        .map(id => ({
+            id,
+            ...birds[id]
+        }));
+
+    res.json({
+        ...list,
+        birds: listBirds
+    });
+});
+
 app.post("/api/lists", (req, res) => {
     const { name, description = "", birdIds = [] } = req.body ?? {};
 
