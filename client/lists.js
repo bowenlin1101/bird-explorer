@@ -94,6 +94,7 @@ async function loadLists() {
 const listModal = document.getElementById("list-details-modal");
 
 let currentListId = null;
+let removedBirdIds = new Set();
 
 async function showListDetails(id) {
     try {
@@ -228,7 +229,53 @@ document.getElementById("delete-list").addEventListener("click", async () => {
     }
 });
 
-let removedBirdIds = new Set();
+document.getElementById("save-list").addEventListener("click", async () => {
+    if (!currentListId || removedBirdIds.size === 0) return;
+
+    // Get the names of birds marked for removal
+    const birdNames = [...document.querySelectorAll(
+        "#modal-list-birds .marked-for-removal strong"
+    )].map(element => element.textContent);
+
+    // Confirm all removals at once
+    const confirmed = confirm(
+        `Are you sure you want to remove the following birds?\n\n` +
+        birdNames.map(name => `• ${name}`).join("\n")
+    );
+
+    if (!confirmed) return;
+
+    const saveButton = document.getElementById("save-list");
+    saveButton.disabled = true;
+
+    try {
+        const response = await fetch(
+            `api/lists/${encodeURIComponent(currentListId)}`,
+            {
+                method: "PATCH",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    removeBirdIds: [...removedBirdIds]
+                })
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error(`Failed to save list (HTTP ${response.status})`);
+        }
+
+        // Refresh the list cards and modal
+        await loadLists();
+        await showListDetails(currentListId);
+
+    } catch (error) {
+        console.error("Failed to save list:", error);
+        alert("Failed to save changes. Please try again.");
+        saveButton.disabled = false;
+    }
+});
 
 // ========================================
 // Initialize

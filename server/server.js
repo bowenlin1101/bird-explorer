@@ -150,7 +150,6 @@ app.post("/api/lists", (req, res) => {
 });
 
 app.patch("/api/lists/:id", (req, res) => {
-
     // Find the existing list
     const listIndex = lists.findIndex(list => list.id === req.params.id);
 
@@ -160,13 +159,18 @@ app.patch("/api/lists/:id", (req, res) => {
         });
     }
 
-    // Retrieve bird IDs from the request
-    const birdIds = req.body?.birdIds;
+    // Retrieve bird IDs to add and remove
+    const birdIds = req.body?.birdIds ?? [];
+    const removeBirdIds = req.body?.removeBirdIds ?? [];
 
     // Validate bird IDs
     if (
         !Array.isArray(birdIds) ||
         !birdIds.every(id =>
+            typeof id === "string" && Object.hasOwn(birds, id)
+        ) ||
+        !Array.isArray(removeBirdIds) ||
+        !removeBirdIds.every(id =>
             typeof id === "string" && Object.hasOwn(birds, id)
         )
     ) {
@@ -175,18 +179,21 @@ app.patch("/api/lists/:id", (req, res) => {
         });
     }
 
-    // Merge existing and new bird IDs, removing duplicates
-    const updatedBirdIds = [
-        ...new Set([
-            ...lists[listIndex].birdIds,
-            ...birdIds
-        ])
-    ];
+    // Add new birds without duplicates
+    const updatedBirdIds = new Set([
+        ...lists[listIndex].birdIds,
+        ...birdIds
+    ]);
+
+    // Remove specified birds
+    for (const id of removeBirdIds) {
+        updatedBirdIds.delete(id);
+    }
 
     // Create the updated list
     const updatedList = {
         ...lists[listIndex],
-        birdIds: updatedBirdIds
+        birdIds: [...updatedBirdIds]
     };
 
     // Update the lists array
