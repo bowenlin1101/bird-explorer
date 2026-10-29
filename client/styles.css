@@ -745,6 +745,46 @@ button:hover {
     display: none;
 }
 
+.edit-comment {
+    margin-top: 8px;
+    padding: 6px 12px;
+    background: #e8eee9;
+    color: #2d5a3d;
+    font-size: 13px;
+}
+
+.comment textarea {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: 10px;
+    padding: 10px;
+    border: 1px solid #ccd5cc;
+    border-radius: 6px;
+    font: inherit;
+    resize: vertical;
+}
+
+.comment-edit-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.comment-edit-actions button {
+    padding: 6px 12px;
+}
+
+.comment-edit-actions button:last-child {
+    background: #e8eee9;
+    color: #263328;
+}
+
+.comment-text[hidden],
+.edit-comment[hidden] {
+    display: none;
+}
+
 /* Responsive Web Design*/
 @media (max-width: 600px) {
     /*Main Page*/

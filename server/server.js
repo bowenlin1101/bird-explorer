@@ -312,7 +312,7 @@ app.post("/api/lists/:id/comments", (req, res) => {
         author.trim().length > 50 ||
         typeof text !== "string" ||
         text.trim().length === 0 ||
-        text.trim().length > 1000
+        text.trim().length > 500
     ) {
         return res.status(400).json({
             error: "Author must be 1–50 characters and comment must be 1–1000 characters"
@@ -348,6 +348,71 @@ app.post("/api/lists/:id/comments", (req, res) => {
 
         return res.status(500).json({
             error: "Failed to save comment"
+        });
+    }
+});
+
+app.patch("/api/lists/:listId/comments/:commentId", (req, res) => {
+    const listIndex = lists.findIndex(
+        list => list.id === Number(req.params.listId)
+    );
+
+    if (listIndex === -1) {
+        return res.status(404).json({
+            error: "List not found"
+        });
+    }
+
+    const list = lists[listIndex];
+
+    const commentIndex = list.comments.findIndex(
+        comment => comment.id === req.params.commentId
+    );
+
+    if (commentIndex === -1) {
+        return res.status(404).json({
+            error: "Comment not found"
+        });
+    }
+
+    const { text } = req.body ?? {};
+
+    if (typeof text !== "string" || text.trim().length === 0) {
+        return res.status(400).json({
+            error: "Comment cannot be empty"
+        });
+    }
+
+    // Truncate to 500 Unicode code points
+    const updatedText = Array.from(text.trim()).slice(0, 500).join("");
+
+    const updatedComment = {
+        ...list.comments[commentIndex],
+        text: updatedText
+    };
+
+    const updatedComments = [...list.comments];
+    updatedComments[commentIndex] = updatedComment;
+
+    const updatedList = {
+        ...list,
+        comments: updatedComments
+    };
+
+    const updatedLists = [...lists];
+    updatedLists[listIndex] = updatedList;
+
+    try {
+        fs.writeFileSync(listsPath, JSON.stringify(updatedLists, null, 2));
+        lists = updatedLists;
+
+        return res.json(updatedComment);
+
+    } catch (error) {
+        console.error("Failed to update comment:", error);
+
+        return res.status(500).json({
+            error: "Failed to update comment"
         });
     }
 });

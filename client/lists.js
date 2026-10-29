@@ -342,7 +342,16 @@ function renderComments(comments) {
         text.classList.add("comment-text");
         text.textContent = comment.text;
 
-        article.append(header, text);
+        const editButton = document.createElement("button");
+        editButton.type = "button";
+        editButton.textContent = "Edit";
+        editButton.classList.add("edit-comment");
+
+        editButton.addEventListener("click", () => {
+            editComment(comment, article);
+        });
+
+        article.append(header, text, editButton);
         container.appendChild(article);
     }
 }
@@ -545,6 +554,90 @@ document.getElementById("list-privacy").addEventListener("change", async (event)
         select.disabled = false;
     }
 });
+
+function editComment(comment, article) {
+    const editor = document.createElement("textarea");
+    editor.value = comment.text;
+    editor.maxLength = 500;
+    editor.rows = 3;
+
+    const saveButton = document.createElement("button");
+    saveButton.type = "button";
+    saveButton.textContent = "Save";
+
+    const cancelButton = document.createElement("button");
+    cancelButton.type = "button";
+    cancelButton.textContent = "Cancel";
+
+    const actions = document.createElement("div");
+    actions.classList.add("comment-edit-actions");
+    actions.append(saveButton, cancelButton);
+
+    // Replace comment content with editor
+    const text = article.querySelector(".comment-text");
+    const editButton = article.querySelector(".edit-comment");
+
+    text.hidden = true;
+    editButton.hidden = true;
+
+    article.append(editor, actions);
+    editor.focus();
+
+    cancelButton.addEventListener("click", () => {
+        editor.remove();
+        actions.remove();
+
+        text.hidden = false;
+        editButton.hidden = false;
+    });
+
+    saveButton.addEventListener("click", async () => {
+        const updatedText = editor.value.trim();
+
+        if (!updatedText) {
+            alert("Comment cannot be empty.");
+            return;
+        }
+
+        saveButton.disabled = true;
+
+        try {
+            const response = await fetch(
+                `api/lists/${encodeURIComponent(currentListId)}/comments/${encodeURIComponent(comment.id)}`,
+                {
+                    method: "PATCH",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        text: updatedText
+                    })
+                }
+            );
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.error || "Failed to update comment");
+            }
+
+            // Update the displayed comment
+            comment.text = result.text;
+            text.textContent = result.text;
+
+            // Exit editing mode
+            editor.remove();
+            actions.remove();
+
+            text.hidden = false;
+            editButton.hidden = false;
+
+        } catch (error) {
+            alert(error.message);
+            saveButton.disabled = false;
+        }
+    });
+}
 
 // ========================================
 // Initialize
