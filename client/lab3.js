@@ -126,7 +126,7 @@ function createBirdCard(id, bird) {
     detailsButton.textContent = "View Details";
 
     detailsButton.addEventListener("click", () => {
-        showBirdDetails(id, bird);
+        showBirdDetails(id);
     });
 
     // Assemble card
@@ -166,55 +166,68 @@ const modal = document.getElementById("bird-details-modal");
 let currentBirdId = null;
 
 
-function showBirdDetails(id, bird) {
+async function showBirdDetails(id) {
     currentBirdId = id;
 
-    // Bird name
-    document.getElementById("modal-bird-name").textContent =
-        bird.English_name;
+    try {
+        const response = await fetch(`api/birds/${encodeURIComponent(id)}`);
 
-    // Scientific name
-    document.getElementById("modal-scientific-name").textContent =
-        bird.Scientific_name;
+        if (!response.ok) {
+            throw new Error("Failed to retrieve bird details");
+        }
 
-    // Bird attributes
-    const birdInfo = document.getElementById("modal-bird-info");
-    birdInfo.replaceChildren();
+        const bird = await response.json();
 
-    const attributes = {
-        "Order": bird.Order,
-        "Family": bird.Family,
-        "Common Family": bird.Family_e,
-        "Conservation Status": getConservationStatus(bird.IUCN),
-        "Range": bird.Range || "Not available",
-        "Locality": bird.Locality || "Not available"
-    };
+        // Bird name
+        document.getElementById("modal-bird-name").textContent =
+            bird.English_name;
 
-    for (const [label, value] of Object.entries(attributes)) {
-        const dt = document.createElement("dt");
-        dt.textContent = label;
+        // Scientific name
+        document.getElementById("modal-scientific-name").textContent =
+            bird.Scientific_name;
 
-        const dd = document.createElement("dd");
-        dd.textContent = value;
+        // Bird attributes
+        const birdInfo = document.getElementById("modal-bird-info");
+        birdInfo.replaceChildren();
 
-        birdInfo.append(dt, dd);
+        const attributes = {
+            "Order": bird.Order,
+            "Family": bird.Family,
+            "Common Family": bird.Family_e,
+            "Conservation Status": getConservationStatus(bird.IUCN),
+            "Range": bird.Range || "Not available",
+            "Locality": bird.Locality || "Not available"
+        };
+
+        for (const [label, value] of Object.entries(attributes)) {
+            const dt = document.createElement("dt");
+            dt.textContent = label;
+
+            const dd = document.createElement("dd");
+            dd.textContent = value;
+
+            birdInfo.append(dt, dd);
+        }
+
+        // eBird link
+        const ebirdLink = document.getElementById("modal-ebird-link");
+
+        if (bird.eBird) {
+            ebirdLink.href =
+                `https://ebird.org/species/${encodeURIComponent(bird.eBird)}`;
+
+            ebirdLink.hidden = false;
+        } else {
+            ebirdLink.removeAttribute("href");
+            ebirdLink.hidden = true;
+        }
+
+        // Open modal
+        modal.showModal();
+    } catch (error) {
+        console.error("Failed to load bird details:", error);
+        alert("Failed to load bird details.");
     }
-
-    // eBird link
-    const ebirdLink = document.getElementById("modal-ebird-link");
-
-    if (bird.eBird) {
-        ebirdLink.href =
-            `https://ebird.org/species/${encodeURIComponent(bird.eBird)}`;
-
-        ebirdLink.hidden = false;
-    } else {
-        ebirdLink.removeAttribute("href");
-        ebirdLink.hidden = true;
-    }
-
-    // Open modal
-    modal.showModal();
 }
 
 

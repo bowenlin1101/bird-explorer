@@ -78,6 +78,30 @@ app.get("/api/birds", (req, res) => {
     });
 });
 
+app.get("/api/birds/:id", (req, res) => {
+    const id = req.params.id.toUpperCase();
+
+    // Validate bird ID
+    if (!/^[0-9A-F]{8}$/.test(id)) {
+        return res.status(400).json({
+            error: "Bird ID must be an 8-digit hexadecimal string"
+        });
+    }
+
+    const bird = birds[id];
+
+    if (!bird) {
+        return res.status(404).json({
+            error: "Bird not found"
+        });
+    }
+
+    return res.json({
+        id,
+        ...bird
+    });
+});
+
 app.get("/api/lists", (req, res) => {
     res.json(lists);
 });
