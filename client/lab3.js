@@ -352,8 +352,8 @@ document.getElementById("create-list-form").addEventListener("submit", async (ev
 
     const creatingNew = selectedList === "new";
 
-    if (creatingNew && (name.length === 0 || name.length > 100)) {
-        errorElement.textContent = "List name must be between 1 and 100 characters.";
+    if (creatingNew && (name.length === 0 || Array.from(name).length > 20)) {
+        errorElement.textContent = "List name must be between 1 and 20 characters.";
         errorElement.hidden = false;
         return;
     }

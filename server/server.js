@@ -83,7 +83,7 @@ app.get("/api/lists", (req, res) => {
 });
 
 app.get("/api/lists/:id", (req, res) => {
-    const list = lists.find(list => list.id === req.params.id);
+    const list = lists.find(list => list.id === Number(req.params.id));
 
     if (!list) {
         return res.status(404).json({
@@ -106,52 +106,87 @@ app.get("/api/lists/:id", (req, res) => {
 });
 
 app.post("/api/lists", (req, res) => {
-    const { name, description = "", birdIds = [] } = req.body ?? {};
+    const { name, description = "", birdIds = [], private: isPrivate = true } = req.body ?? {};
 
-    // Validate name
-    if (typeof name !== "string" || !name.trim() || name.length > 100) {
+    // Validate list name
+    if (typeof name !== "string" || name.trim().length === 0) {
         return res.status(400).json({
-            error: "List name must be between 1 and 100 characters"
+            error: "List name is required"
         });
     }
 
-    // Validate description
-    if (typeof description !== "string" || description.length > 500) {
-        return res.status(400).json({
-            error: "Description cannot exceed 500 characters"
+    // List names must be unique (case-insensitive)
+    const trimmedName = Array.from(name.trim()).slice(0, 20).join("");
+
+    if (lists.some(list => list.name.toLowerCase() === trimmedName.toLowerCase())) {
+        return res.status(409).json({
+            error: "A list with this name already exists"
         });
     }
 
-    // Validate bird IDs
+    // Validate remaining fields
     if (
+        typeof description !== "string" ||
+        typeof isPrivate !== "boolean" ||
         !Array.isArray(birdIds) ||
-        !birdIds.every(id => typeof id === "string" && Object.hasOwn(birds, id))
+        !birdIds.every(id =>
+            typeof id === "string" && Object.hasOwn(birds, id)
+        )
     ) {
         return res.status(400).json({
-            error: "Invalid bird IDs"
+            error: "Invalid list parameters"
         });
     }
 
-    // Create list
+    const uniqueBirdIds = [...new Set(birdIds)];
+
+    if (uniqueBirdIds.length > 100) {
+        return res.status(400).json({
+            error: "A list cannot contain more than 100 birds"
+        });
+    }
+
+    // Generate a unique numeric ID
+    const id = lists.reduce(
+        (max, list) => Math.max(max, list.id),
+        0
+    ) + 1;
+
+    const now = new Date().toISOString();
+
     const newList = {
-        id: randomUUID(),
-        name: name.trim(),
-        description: description.trim(),
-        birdIds: [...new Set(birdIds)],
+        id,
+        name: trimmedName,
+        description,
+        createdAt: now,
+        modifiedAt: now,
+        private: isPrivate,
+        birdIds: uniqueBirdIds,
+        comment: "",
+        ratings: [],
         comments: []
     };
 
-    lists.push(newList);
+    const updatedLists = [...lists, newList];
 
-    // Persist changes
-    fs.writeFileSync(listsPath, JSON.stringify(lists, null, 2));
+    try {
+        fs.writeFileSync(listsPath, JSON.stringify(updatedLists, null, 2));
+        lists = updatedLists;
 
-    res.status(201).json(newList);
+        return res.status(201).json(newList);
+
+    } catch (error) {
+        console.error("Failed to create list:", error);
+
+        return res.status(500).json({
+            error: "Failed to save list"
+        });
+    }
 });
 
 app.patch("/api/lists/:id", (req, res) => {
     // Find the existing list
-    const listIndex = lists.findIndex(list => list.id === req.params.id);
+    const listIndex = lists.findIndex(list => list.id === Number(req.params.id));
 
     if (listIndex === -1) {
         return res.status(404).json({
@@ -217,7 +252,7 @@ app.patch("/api/lists/:id", (req, res) => {
 });
 
 app.delete("/api/lists/:id", (req, res) => {
-    const listIndex = lists.findIndex(list => list.id === req.params.id);
+    const listIndex = lists.findIndex(list => list.id === Number(req.params.id));
 
     if (listIndex === -1) {
         return res.status(404).json({
@@ -248,7 +283,7 @@ app.delete("/api/lists/:id", (req, res) => {
 
 app.post("/api/lists/:id/comments", (req, res) => {
     // Find the list
-    const listIndex = lists.findIndex(list => list.id === req.params.id);
+    const listIndex = lists.findIndex(list => list.id === Number(req.params.id));
 
     if (listIndex === -1) {
         return res.status(404).json({
