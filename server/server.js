@@ -91,11 +91,23 @@ app.get("/api/birds", (req, res) => {
             (bird.Range ?? "").toLowerCase().includes(location) ||
             (bird.Locality ?? "").toLowerCase().includes(location);
 
+        const iucn = String(req.query.iucn ?? "").trim().toUpperCase();
+
+        const validIucnCodes = ["LC", "NT", "VU", "EN", "CR", "EW", "EX", "DD", "NE"];
+        if (iucn && !validIucnCodes.includes(iucn)) {
+            return res.status(400).json({
+                error: "Invalid IUCN code"
+            });
+        }
+        const matchesIucn =
+            !iucn || bird.IUCN?.toUpperCase() === iucn;
+
         return matchesName &&
             matchesOrder &&
             matchesFamily &&
             matchesFamilySearch &&
-            matchesLocation;
+            matchesLocation &&
+            matchesIucn;
     });
 
     // Calculate pagination

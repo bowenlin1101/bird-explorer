@@ -630,6 +630,14 @@ document.getElementById("search-form").addEventListener("submit", (event) => {
     }
 });
 
+document.getElementById("iucn-select").addEventListener("change", (event) => {
+    const iucn = event.target.value;
+
+    if (!iucn) return;
+
+    loadBirds(1, { iucn });
+});
+
 // Clear validation errors when the input changes
 document.getElementById("bird-search").addEventListener("input", (event) => {
     event.target.setCustomValidity("");
