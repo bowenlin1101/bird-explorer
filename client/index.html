@@ -25,15 +25,82 @@
         <!-- Search -->
         <section id="search-section">
             <form id="search-form">
-                <label for="bird-search">Search Birds</label>
-                <input
-                    type="search"
-                    id="bird-search"
-                    name="search"
-                    placeholder="Search by name..."
-                    maxlength="100"
-                >
-                <button type="submit">Search</button>
+                <fieldset id="search-modes">
+                    <legend>Search by:</legend>
+            
+                    <label>
+                        <input type="radio" name="search-mode" value="name" checked>
+                        Bird Name
+                    </label>
+            
+                    <label>
+                        <input type="radio" name="search-mode" value="order">
+                        Order & Family
+                    </label>
+            
+                    <label>
+                        <input type="radio" name="search-mode" value="family">
+                        Family Name
+                    </label>
+            
+                    <label>
+                        <input type="radio" name="search-mode" value="location">
+                        Range / Locality
+                    </label>
+            
+                    <label>
+                        <input type="radio" name="search-mode" value="iucn">
+                        IUCN Status
+                    </label>
+                </fieldset>
+            
+                <!-- Text search -->
+                <div id="text-search-fields">
+                    <input
+                        type="search"
+                        id="bird-search"
+                        placeholder="Search bird name..."
+                        minlength="4"
+                        maxlength="100"
+                    >
+                    <button type="submit">Search</button>
+                </div>
+                
+            
+                <!-- Order & Family search -->
+                <div id="order-search-fields" hidden>
+                    <div class="form-group">
+                        <label for="order-select">Order</label>
+                        <select id="order-select">
+                            <option value="">Select an order...</option>
+                        </select>
+                    </div>
+            
+                    <div class="form-group">
+                        <label for="family-select">Family</label>
+                        <select id="family-select" disabled>
+                            <option value="">Select a family...</option>
+                        </select>
+                    </div>
+                </div>
+            
+                <!-- IUCN search -->
+                <div id="iucn-search-fields" hidden>
+                    <label for="iucn-select">Conservation Status</label>
+            
+                    <select id="iucn-select">
+                        <option value="">Select a status...</option>
+                        <option value="LC">Least Concern</option>
+                        <option value="NT">Near Threatened</option>
+                        <option value="VU">Vulnerable</option>
+                        <option value="EN">Endangered</option>
+                        <option value="CR">Critically Endangered</option>
+                        <option value="EW">Extinct in the Wild</option>
+                        <option value="EX">Extinct</option>
+                        <option value="DD">Data Deficient</option>
+                        <option value="NE">Not Evaluated</option>
+                    </select>
+                </div>
             </form>
         </section>
 

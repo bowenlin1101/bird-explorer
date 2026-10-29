@@ -484,6 +484,63 @@ function createPageButton(label, page) {
     return button;
 }
 
+const searchModeInputs = document.querySelectorAll(
+    'input[name="search-mode"]'
+);
+
+const textFields = document.getElementById("text-search-fields");
+const orderFields = document.getElementById("order-search-fields");
+const iucnFields = document.getElementById("iucn-search-fields");
+
+searchModeInputs.forEach(radio => {
+    radio.addEventListener("change", () => {
+        const mode = document.querySelector(
+            'input[name="search-mode"]:checked'
+        ).value;
+
+        textFields.hidden = !["name", "family", "location"].includes(mode);
+        orderFields.hidden = mode !== "order";
+        iucnFields.hidden = mode !== "iucn";
+
+        const searchInput = document.getElementById("bird-search");
+
+        const placeholders = {
+            name: "Search bird name...",
+            family: "Search family name...",
+            location: "Search range or locality..."
+        };
+
+        searchInput.placeholder = placeholders[mode] || "";
+
+        // Reset inactive search fields
+        searchInput.value = "";
+        document.getElementById("order-select").value = "";
+        document.getElementById("family-select").value = "";
+        document.getElementById("iucn-select").value = "";
+    });
+});
+
+async function loadOrders() {
+    try {
+        const response = await fetch("api/orders");
+
+        if (!response.ok) {
+            throw new Error("Failed to retrieve orders");
+        }
+
+        const orders = await response.json();
+
+        const select = document.getElementById("order-select");
+
+        for (const order of orders) {
+            select.add(new Option(order, order));
+        }
+
+    } catch (error) {
+        console.error("Failed to load orders:", error);
+    }
+}
+
 document.getElementById("search-form").addEventListener("submit", (event) => {
     event.preventDefault();
 

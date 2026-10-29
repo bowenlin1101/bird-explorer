@@ -62,8 +62,9 @@ main h2 {
 
 #search-form {
     display: flex;
-    align-items: center;
-    gap: 12px;
+    align-items: left;
+    gap: 16px;
+    flex-direction: column;
 }
 
 #bird-search {
@@ -72,6 +73,63 @@ main h2 {
     border: 1px solid #ccd5cc;
     border-radius: 6px;
     font-size: 16px;
+    width: 80%;
+    box-sizing: border-box;
+}
+
+#text-search-fields[hidden],
+#order-search-fields[hidden],
+#iucn-search-fields[hidden] {
+    display: none;
+}
+
+/* Search Inputs */
+#search-modes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 24px;
+
+    border: none;
+    padding: 0;
+    margin-bottom: 20px;
+}
+
+#search-modes legend {
+    font-weight: 600;
+    margin-bottom: 12px;
+}
+
+#search-modes label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+
+    cursor: pointer;
+    font-size: 14px;
+}
+
+#search-modes input[type="radio"] {
+    accent-color: #2d5a3d;
+}
+
+#order-search-fields {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+#order-search-fields .form-group {
+    flex: 1;
+}
+
+#order-search-fields select,
+#iucn-select {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid #ccd5cc;
+    border-radius: 6px;
+    background: white;
+    font: inherit;
 }
 
 /* Buttons */
@@ -807,6 +865,10 @@ button:hover {
 
     #bird-search {
         flex-basis: 100%;
+    }
+
+    #order-search-fields {
+        flex-direction: column;
     }
 
     #selection-section {
