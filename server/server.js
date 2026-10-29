@@ -347,6 +347,52 @@ app.post("/api/lists/:id/comments", (req, res) => {
     }
 });
 
+app.post("/api/lists/:id/ratings", (req, res) => {
+    const listIndex = lists.findIndex(
+        list => list.id === Number(req.params.id)
+    );
+
+    if (listIndex === -1) {
+        return res.status(404).json({
+            error: "List not found"
+        });
+    }
+
+    const rating = req.body?.rating;
+
+    // Validate rating
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+        return res.status(400).json({
+            error: "Rating must be an integer between 1 and 5"
+        });
+    }
+
+    const updatedList = {
+        ...lists[listIndex],
+        ratings: [...lists[listIndex].ratings, rating]
+    };
+
+    const updatedLists = [...lists];
+    updatedLists[listIndex] = updatedList;
+
+    try {
+        fs.writeFileSync(listsPath, JSON.stringify(updatedLists, null, 2));
+        lists = updatedLists;
+
+        return res.status(201).json({
+            message: "Rating submitted successfully",
+            ratings: updatedList.ratings
+        });
+
+    } catch (error) {
+        console.error("Failed to save rating:", error);
+
+        return res.status(500).json({
+            error: "Failed to save rating"
+        });
+    }
+});
+
 //Start server
 app.listen(PORT, () => {
     console.log(`Bird Explorer running at http://localhost:${PORT}`);

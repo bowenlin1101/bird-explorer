@@ -38,6 +38,31 @@
             <p>Created At: <time id="modal-list-created"></time></p>
             <p>Modified At: <time id="modal-list-modified"></time></p>
         </div>
+
+        <section id="ratings-section">
+            <h3>Ratings</h3>
+        
+            <p id="rating-summary">No ratings yet.</p>
+        
+            <form id="rating-form">
+                <label for="rating-select">Rate this list</label>
+        
+                <select id="rating-select" required>
+                    <option value="" disabled selected>Select a rating...</option>
+                    <option value="1">1 - Poor</option>
+                    <option value="2">2 - Fair</option>
+                    <option value="3">3 - Good</option>
+                    <option value="4">4 - Very Good</option>
+                    <option value="5">5 - Excellent</option>
+                </select>
+        
+                <button type="submit" id="submit-rating">
+                    Submit Rating
+                </button>
+            </form>
+        
+            <p id="rating-error" role="alert" hidden></p>
+        </section>
     
         <h3>Birds</h3>
         <ul id="modal-list-birds"></ul>

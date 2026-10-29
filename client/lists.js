@@ -106,6 +106,9 @@ async function showListDetails(id) {
 
         const list = await response.json();
         renderComments(list.comments);
+        renderRatings(list.ratings);
+        document.getElementById("rating-form").reset();
+        document.getElementById("rating-error").hidden = true;
 
         currentListId = list.id;
         removedBirdIds.clear()
@@ -405,6 +408,75 @@ document.getElementById("comment-form").addEventListener("submit", async (event)
     }
 });
 
+function renderRatings(ratings) {
+    const summary = document.getElementById("rating-summary");
+
+    if (ratings.length === 0) {
+        summary.textContent = "No ratings yet.";
+        return;
+    }
+
+    const total = ratings.reduce((sum, rating) => sum + rating, 0);
+    const average = total / ratings.length;
+
+    summary.textContent =
+        `Average: ${average.toFixed(1)} / 5 (${ratings.length} rating${ratings.length === 1 ? "" : "s"})`;
+}
+
+document.getElementById("rating-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    if (!currentListId) return;
+
+    const rating = Number(document.getElementById("rating-select").value);
+
+    const errorElement = document.getElementById("rating-error");
+    const submitButton = document.getElementById("submit-rating");
+
+    errorElement.hidden = true;
+
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+        errorElement.textContent = "Please select a rating between 1 and 5.";
+        errorElement.hidden = false;
+        return;
+    }
+
+    submitButton.disabled = true;
+
+    try {
+        const response = await fetch(
+            `api/lists/${encodeURIComponent(currentListId)}/ratings`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ rating })
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.error || "Failed to submit rating");
+        }
+
+        // Update displayed ratings
+        renderRatings(result.ratings);
+
+        // Reset dropdown
+        document.getElementById("rating-form").reset();
+
+    } catch (error) {
+        console.error("Failed to submit rating:", error);
+
+        errorElement.textContent = error.message;
+        errorElement.hidden = false;
+
+    } finally {
+        submitButton.disabled = false;
+    }
+});
 
 // ========================================
 // Initialize

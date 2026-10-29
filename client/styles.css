@@ -505,6 +505,55 @@ button:hover {
     margin: 4px 0;
 }
 
+/* Ratings Section */
+#ratings-section {
+    padding: 20px 0;
+    margin-bottom: 20px;
+    border-bottom: 1px solid #e0e7e0;
+}
+
+#ratings-section h3 {
+    margin: 0 0 10px;
+    color: #2d5a3d;
+}
+
+#rating-summary {
+    margin: 0 0 16px;
+    color: #647067;
+    font-size: 14px;
+}
+
+#rating-form {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+#rating-form label {
+    font-weight: 600;
+    font-size: 14px;
+}
+
+#rating-select {
+    flex: 1;
+    min-width: 150px;
+    padding: 10px;
+    border: 1px solid #ccd5cc;
+    border-radius: 6px;
+    background: white;
+    font: inherit;
+}
+
+#rating-error {
+    margin-top: 10px;
+    color: #b42318;
+}
+
+#rating-error[hidden] {
+    display: none;
+}
+
 /* Delete List Button */
 #delete-list {
     background-color: #c0392b;
