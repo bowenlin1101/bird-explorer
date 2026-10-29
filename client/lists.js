@@ -1,247 +1,437 @@
-// ========================================
-// List Card Generation
-// ========================================
+// ============================================================================
+// CONFIGURATION & UTILITIES
+// ============================================================================
+
+const API = {
+    lists: "api/lists",
+    list: id => `api/lists/${encodeURIComponent(id)}`,
+    comments: id => `api/lists/${encodeURIComponent(id)}/comments`,
+    comment: (listId, commentId) =>
+        `api/lists/${encodeURIComponent(listId)}/comments/${encodeURIComponent(commentId)}`,
+    ratings: id => `api/lists/${encodeURIComponent(id)}/ratings`,
+    privacy: id => `api/lists/${encodeURIComponent(id)}/privacy`
+};
+
+const $ = id => document.getElementById(id);
+
+const state = {
+    currentListId: null,
+    originalListName: "",
+    removedBirdIds: new Set(),
+    detailsRequest: 0
+};
+
+async function requestJson(url, options) {
+    const response = await fetch(url, options);
+
+    // Some successful responses (e.g. DELETE) may have no JSON body.
+    const data = await response.json().catch(() => null);
+
+    if (!response.ok) {
+        throw new Error(
+            data?.error || `Request failed (${response.status})`
+        );
+    }
+
+    return data;
+}
+
+function jsonOptions(method, body) {
+    return {
+        method,
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify(body)
+    };
+}
+
+function createTextElement(tag, value) {
+    const element = document.createElement(tag);
+    element.textContent = value ?? "";
+    return element;
+}
+
+function displayError(element, message) {
+    element.textContent = message;
+    element.hidden = false;
+}
+
+function formatDate(date) {
+    return new Date(date).toLocaleString();
+}
+
+function updateTimestamp(element, date) {
+    element.dateTime = date;
+    element.textContent = formatDate(date);
+}
+
+
+// ============================================================================
+// LIST CARD RENDERING
+// ============================================================================
 
 function createListCard(list) {
-    const li = document.createElement("li");
+    const card = document.createElement("li");
 
-    // List name
-    const name = document.createElement("h4");
-    name.textContent = list.name;
-
-    // Description
-    const description = document.createElement("p");
-    description.textContent = list.description || "No description";
-
-    //Visibility Badge
-    const privacyBadge = document.createElement("span");
-
-    privacyBadge.classList.add("privacy-badge");
-
-    privacyBadge.textContent = list.private ? "Private" : "Public";
+    // Privacy badge
+    const privacyBadge = createTextElement(
+        "span",
+        list.private ? "Private" : "Public"
+    );
 
     privacyBadge.classList.add(
+        "privacy-badge",
         list.private ? "private-badge" : "public-badge"
     );
 
-    // Number of birds
-    const birdCount = document.createElement("p");
-    birdCount.textContent =
-        `${list.birdIds.length} bird${list.birdIds.length === 1 ? "" : "s"}`;
+    // Bird count
+    const count = list.birdIds.length;
+
+    const birdCount = createTextElement(
+        "p",
+        `${count} bird${count === 1 ? "" : "s"}`
+    );
 
     // View list button
-    const viewButton = document.createElement("button");
+    const viewButton = createTextElement(
+        "button",
+        "View List"
+    );
+
     viewButton.type = "button";
-    viewButton.textContent = "View List";
 
     viewButton.addEventListener("click", () => {
         showListDetails(list.id);
     });
 
-    li.append(
-        name,
+    // Assemble card
+    card.append(
+        createTextElement("h4", list.name),
         privacyBadge,
-        description,
+        createTextElement(
+            "p",
+            list.description || "No description"
+        ),
         birdCount,
         viewButton
     );
 
-    return li;
+    return card;
 }
 
-
-// ========================================
-// Render Lists
-// ========================================
-
 function renderLists(lists) {
-    const container = document.getElementById("lists-container");
-
-    container.replaceChildren();
+    const container = $("lists-container");
 
     if (lists.length === 0) {
-        const message = document.createElement("li");
-        message.textContent = "No lists have been created yet.";
+        container.replaceChildren(
+            createTextElement(
+                "li",
+                "No lists have been created yet."
+            )
+        );
 
-        container.appendChild(message);
         return;
     }
 
-    for (const list of lists) {
-        const card = createListCard(list);
-        container.appendChild(card);
-    }
+    const cards = lists.map(createListCard);
+
+    container.replaceChildren(...cards);
 }
 
 
-// ========================================
-// Fetch Lists from Backend
-// ========================================
+// ============================================================================
+// LIST DATA LOADING
+// ============================================================================
 
 async function loadLists() {
     try {
-        const response = await fetch("api/lists");
-
-        if (!response.ok) {
-            throw new Error(`HTTP error: ${response.status}`);
-        }
-
-        const lists = await response.json();
+        const lists = await requestJson(API.lists);
 
         renderLists(lists);
 
     } catch (error) {
         console.error("Failed to load lists:", error);
 
-        const container = document.getElementById("lists-container");
-        container.replaceChildren();
-
-        const message = document.createElement("li");
-        message.textContent = "Failed to load lists. Please try again.";
-
-        container.appendChild(message);
+        $("lists-container").replaceChildren(
+            createTextElement(
+                "li",
+                "Failed to load lists. Please try again."
+            )
+        );
     }
 }
 
-const listModal = document.getElementById("list-details-modal");
-
-let currentListId = null;
-let removedBirdIds = new Set();
-let originalListName = "";
-
 async function showListDetails(id) {
-    try {
-        const response = await fetch(`api/lists/${encodeURIComponent(id)}`);
+    const requestId = ++state.detailsRequest;
 
-        if (!response.ok) {
-            throw new Error("Failed to retrieve list");
+    try {
+        const list = await requestJson(API.list(id));
+
+        // Ignore outdated requests.
+        if (requestId !== state.detailsRequest) {
+            return;
         }
 
-        const list = await response.json();
+        // Reset editing state.
+        state.currentListId = list.id;
+        state.originalListName = list.name;
+        state.removedBirdIds.clear();
+
+        // Render list information.
+        renderListDetails(list);
+        renderListBirds(list.birds);
+
+        // Render comments and ratings.
         renderComments(list.comments);
         renderRatings(list.ratings);
-        document.getElementById("rating-form").reset();
-        document.getElementById("rating-error").hidden = true;
 
-        document.getElementById("list-privacy").value = String(list.private);
+        // Reset rating form.
+        $("rating-form").reset();
+        $("rating-error").hidden = true;
 
-        currentListId = list.id;
-        removedBirdIds.clear()
-        
-        document.getElementById("save-list").disabled = true;
+        // Reset privacy status.
+        $("privacy-status").textContent = "";
 
-        // Display list information
-        originalListName = list.name;
-        document.getElementById("modal-list-name").value = list.name;
+        // Reset save button.
+        updateSaveButton();
 
-        document.getElementById("modal-list-description").textContent =
-            list.description || "No description";
+        // Open modal.
+        const modal = $("list-details-modal");
 
-        // Display bird IDs temporarily
-        const birdContainer = document.getElementById("modal-list-birds");
-        birdContainer.replaceChildren();
-
-        for (const bird of list.birds) {
-            const li = document.createElement("li");
-            li.classList.add("list-bird");
-        
-            const info = document.createElement("div");
-        
-            const name = document.createElement("strong");
-            name.textContent = bird.English_name;
-
-            const createdAt = document.getElementById("modal-list-created");
-            const modifiedAt = document.getElementById("modal-list-modified");
-
-            createdAt.dateTime = list.createdAt;
-            createdAt.textContent = new Date(list.createdAt).toLocaleString();
-
-            modifiedAt.dateTime = list.modifiedAt;
-            modifiedAt.textContent = new Date(list.modifiedAt).toLocaleString();
-        
-            const scientificName = document.createElement("p");
-            scientificName.textContent = bird.Scientific_name;
-        
-            info.append(name, scientificName);
-        
-            const toggleButton = document.createElement("button");
-            toggleButton.type = "button";
-            toggleButton.textContent = "−";
-            toggleButton.classList.add("remove-bird");
-            toggleButton.setAttribute("aria-label", `Remove ${bird.English_name}`);
-        
-            toggleButton.addEventListener("click", () => {
-                if (removedBirdIds.has(bird.id)) {
-                    // Restore the bird
-                    removedBirdIds.delete(bird.id);
-        
-                    li.classList.remove("marked-for-removal");
-                    toggleButton.textContent = "−";
-                    toggleButton.setAttribute("aria-label", `Remove ${bird.English_name}`);
-        
-                } else {
-                    // Mark bird for removal
-                    removedBirdIds.add(bird.id);
-        
-                    li.classList.add("marked-for-removal");
-                    toggleButton.textContent = "+";
-                    toggleButton.setAttribute("aria-label", `Restore ${bird.English_name}`);
-                }
-        
-                updateSaveButton();
-            });
-        
-            li.append(info, toggleButton);
-            birdContainer.appendChild(li);
+        if (!modal.open) {
+            modal.showModal();
         }
-
-        if (list.birds.length === 0) {
-            const li = document.createElement("li");
-            li.textContent = "No birds in this list.";
-            birdContainer.appendChild(li);
-        }
-
-        listModal.showModal();
 
     } catch (error) {
-        console.error("Failed to load list:", error);
+        if (requestId !== state.detailsRequest) {
+            return;
+        }
+
+        console.error(
+            "Failed to load list details:",
+            error
+        );
+
         alert("Failed to load list details.");
     }
 }
 
-document.getElementById("close-list-modal").addEventListener("click", () => {
-    listModal.close();
-});
 
-document.getElementById("delete-list").addEventListener("click", async () => {
+// ============================================================================
+// LIST DETAILS RENDERING
+// ============================================================================
 
-    if (!currentListId) return;
+function renderListDetails(list) {
+    $("modal-list-name").value = list.name;
 
-    // Ask user to confirm deletion
+    $("modal-list-description").textContent =
+        list.description || "No description";
+
+    $("list-privacy").value = String(list.private);
+
+    updateTimestamp(
+        $("modal-list-created"),
+        list.createdAt
+    );
+
+    updateTimestamp(
+        $("modal-list-modified"),
+        list.modifiedAt
+    );
+}
+
+function createListBirdCard(bird) {
+    const card = document.createElement("li");
+    card.classList.add("list-bird");
+
+    // Bird information
+    const info = document.createElement("div");
+
+    info.append(
+        createTextElement("strong", bird.English_name),
+        createTextElement("p", bird.Scientific_name)
+    );
+
+    // Removal toggle
+    const toggleButton = createTextElement("button", "−");
+
+    toggleButton.type = "button";
+    toggleButton.classList.add("remove-bird");
+
+    toggleButton.setAttribute(
+        "aria-label",
+        `Remove ${bird.English_name}`
+    );
+
+    toggleButton.addEventListener("click", () => {
+        toggleBirdRemoval(bird, card, toggleButton);
+    });
+
+    card.append(info, toggleButton);
+
+    return card;
+}
+
+function renderListBirds(birds) {
+    const container = $("modal-list-birds");
+
+    if (birds.length === 0) {
+        container.replaceChildren(
+            createTextElement(
+                "li",
+                "No birds in this list."
+            )
+        );
+
+        return;
+    }
+
+    const cards = birds.map(createListBirdCard);
+
+    container.replaceChildren(...cards);
+}
+
+
+// ============================================================================
+// LIST EDITING
+// ============================================================================
+
+function toggleBirdRemoval(bird, card, button) {
+    const removed = state.removedBirdIds.has(bird.id);
+
+    if (removed) {
+        state.removedBirdIds.delete(bird.id);
+    } else {
+        state.removedBirdIds.add(bird.id);
+    }
+
+    const markedForRemoval = !removed;
+
+    card.classList.toggle(
+        "marked-for-removal",
+        markedForRemoval
+    );
+
+    button.textContent = markedForRemoval ? "+" : "−";
+
+    button.setAttribute(
+        "aria-label",
+        `${markedForRemoval ? "Restore" : "Remove"} ${bird.English_name}`
+    );
+
+    updateSaveButton();
+}
+
+function hasPendingChanges() {
+    const name = $("modal-list-name").value.trim();
+
+    return (
+        state.removedBirdIds.size > 0 ||
+        name !== state.originalListName
+    );
+}
+
+function updateSaveButton() {
+    $("save-list").disabled = !hasPendingChanges();
+}
+
+function confirmBirdRemovals() {
+    if (state.removedBirdIds.size === 0) {
+        return true;
+    }
+
+    const birdNames = [
+        ...document.querySelectorAll(
+            "#modal-list-birds .marked-for-removal strong"
+        )
+    ].map(element => element.textContent);
+
+    return confirm(
+        "Are you sure you want to remove the following birds?\n\n" +
+        birdNames.map(name => `• ${name}`).join("\n")
+    );
+}
+
+async function saveListChanges() {
+    const listId = state.currentListId;
+
+    if (listId === null || !hasPendingChanges()) {
+        return;
+    }
+
+    const name = $("modal-list-name").value.trim();
+    const nameChanged = name !== state.originalListName;
+
+    // Validate list name.
+    if (!name || [...name].length > 20) {
+        alert("List name must be between 1 and 20 characters.");
+        return;
+    }
+
+    // Confirm removals only when birds are being removed.
+    if (!confirmBirdRemovals()) {
+        return;
+    }
+
+    const saveButton = $("save-list");
+    saveButton.disabled = true;
+
+    try {
+        await requestJson(
+            API.list(listId),
+            jsonOptions("PATCH", {
+                removeBirdIds: [...state.removedBirdIds],
+                ...(nameChanged && { name })
+            })
+        );
+
+        // Refresh list cards and modal.
+        await loadLists();
+        await showListDetails(listId);
+
+    } catch (error) {
+        console.error("Failed to save list:", error);
+        alert(error.message);
+
+        updateSaveButton();
+    }
+}
+
+async function deleteList() {
+    const listId = state.currentListId;
+
+    if (listId === null) {
+        return;
+    }
+
     const confirmed = confirm(
         "Are you sure you want to delete this list? This cannot be undone."
     );
 
-    if (!confirmed) return;
+    if (!confirmed) {
+        return;
+    }
 
-    const deleteButton = document.getElementById("delete-list");
+    const deleteButton = $("delete-list");
     deleteButton.disabled = true;
 
     try {
-        const response = await fetch(
-            `api/lists/${encodeURIComponent(currentListId)}`,
+        await requestJson(
+            API.list(listId),
             { method: "DELETE" }
         );
 
-        if (!response.ok) {
-            throw new Error(`Failed to delete list (HTTP ${response.status})`);
-        }
+        // Invalidate any pending details requests.
+        state.detailsRequest++;
 
-        // Close modal
-        listModal.close();
-        currentListId = null;
+        // Clear state and close modal.
+        state.currentListId = null;
+        state.removedBirdIds.clear();
 
-        // Refresh displayed lists
+        $("list-details-modal").close();
+
+        // Refresh list cards.
         await loadLists();
 
     } catch (error) {
@@ -251,291 +441,341 @@ document.getElementById("delete-list").addEventListener("click", async () => {
     } finally {
         deleteButton.disabled = false;
     }
-});
-
-function updateSaveButton() {
-    const name = document.getElementById("modal-list-name").value.trim();
-
-    const hasChanges =
-        removedBirdIds.size > 0 ||
-        name !== originalListName;
-
-    document.getElementById("save-list").disabled = !hasChanges;
 }
 
-document.getElementById("modal-list-name").addEventListener(
-    "input",
-    updateSaveButton
-);
 
-document.getElementById("save-list").addEventListener("click", async () => {
-    if (currentListId === null) return;
+// ============================================================================
+// COMMENTS - RENDERING
+// ============================================================================
 
-    const name = document.getElementById("modal-list-name").value.trim();
-    const nameChanged = name !== originalListName;
+function createCommentCard(comment) {
+    const article = document.createElement("article");
+    article.classList.add("comment");
 
-    // No changes to save
-    if (removedBirdIds.size === 0 && !nameChanged) return;
+    // Comment header
+    const header = document.createElement("div");
+    header.classList.add("comment-header");
 
-    // Validate the new name
-    if (!name || Array.from(name).length > 20) {
-        alert("List name must be between 1 and 20 characters.");
-        return;
-    }
-
-    // Only confirm when removing birds
-    if (removedBirdIds.size > 0) {
-        const birdNames = [...document.querySelectorAll(
-            "#modal-list-birds .marked-for-removal strong"
-        )].map(element => element.textContent);
-
-        const confirmed = confirm(
-            `Are you sure you want to remove the following birds?\n\n` +
-            birdNames.map(name => `• ${name}`).join("\n")
-        );
-
-        if (!confirmed) return;
-    }
-
-    const saveButton = document.getElementById("save-list");
-    saveButton.disabled = true;
-
-    try {
-        const response = await fetch(
-            `api/lists/${encodeURIComponent(currentListId)}`,
-            {
-                method: "PATCH",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({
-                    removeBirdIds: [...removedBirdIds],
-                    ...(nameChanged && { name })
-                })
-            }
-        );
-
-        const result = await response.json();
-
-        if (!response.ok) {
-            throw new Error(result.error || "Failed to save list");
-        }
-
-        // Refresh the list cards and modal
-        await loadLists();
-        await showListDetails(currentListId);
-
-    } catch (error) {
-        console.error("Failed to save list:", error);
-        alert(error.message);
-
-        // Restore button based on pending changes
-        updateSaveButton();
-    }
-});
-
-function renderComments(comments) {
-    const container = document.getElementById("comments-container");
-    const count = document.getElementById("comment-count");
-
-    container.replaceChildren();
-    count.textContent = comments.length;
-
-    if (comments.length === 0) {
-        const message = document.createElement("p");
-        message.textContent = "No comments yet. Be the first to comment!";
-        container.appendChild(message);
-        return;
-    }
-
-    // Display newest comments first
-    const sortedComments = [...comments].sort(
-        (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
+    const author = createTextElement(
+        "strong",
+        comment.author
     );
 
-    for (const comment of sortedComments) {
-        const article = document.createElement("article");
-        article.classList.add("comment");
+    author.classList.add("comment-author");
 
-        const header = document.createElement("div");
-        header.classList.add("comment-header");
+    const date = document.createElement("time");
+    updateTimestamp(date, comment.createdAt);
 
-        const author = document.createElement("strong");
-        author.classList.add("comment-author");
-        author.textContent = comment.author;
+    header.append(author, date);
 
-        const date = document.createElement("time");
-        date.dateTime = comment.createdAt;
-        date.textContent = new Date(comment.createdAt).toLocaleString();
+    // Comment text
+    const text = createTextElement("p", comment.text);
+    text.classList.add("comment-text");
 
-        header.append(author, date);
+    // Edit button
+    const editButton = createTextElement("button", "Edit");
 
-        const text = document.createElement("p");
-        text.classList.add("comment-text");
-        text.textContent = comment.text;
+    editButton.type = "button";
+    editButton.classList.add("edit-comment");
 
-        const editButton = document.createElement("button");
-        editButton.type = "button";
-        editButton.textContent = "Edit";
-        editButton.classList.add("edit-comment");
+    editButton.addEventListener("click", () => {
+        editComment(comment, article);
+    });
 
-        editButton.addEventListener("click", () => {
-            editComment(comment, article);
-        });
+    article.append(header, text, editButton);
 
-        article.append(header, text, editButton);
-        container.appendChild(article);
-    }
+    return article;
 }
 
-document.getElementById("comment-form").addEventListener("submit", async (event) => {
+function renderComments(comments) {
+    $("comment-count").textContent = comments.length;
+
+    if (comments.length === 0) {
+        $("comments-container").replaceChildren(
+            createTextElement(
+                "p",
+                "No comments yet. Be the first to comment!"
+            )
+        );
+
+        return;
+    }
+
+    // Newest comments first.
+    const sortedComments = [...comments].sort(
+        (a, b) =>
+            new Date(b.createdAt) - new Date(a.createdAt)
+    );
+
+    const cards = sortedComments.map(createCommentCard);
+
+    $("comments-container").replaceChildren(...cards);
+}
+
+
+// ============================================================================
+// COMMENTS - CREATING
+// ============================================================================
+
+async function postComment(event) {
     event.preventDefault();
 
-    if (!currentListId) return;
+    const listId = state.currentListId;
 
-    const author = document.getElementById("comment-author").value.trim();
-    const text = document.getElementById("comment-text").value.trim();
+    if (listId === null) {
+        return;
+    }
 
-    const errorElement = document.getElementById("comment-error");
-    const submitButton = document.getElementById("post-comment");
+    const author = $("comment-author").value.trim();
+    const text = $("comment-text").value.trim();
+
+    const errorElement = $("comment-error");
+    const submitButton = $("post-comment");
 
     errorElement.hidden = true;
 
-    // Validate inputs
-    if (author.length === 0 || author.length > 50) {
-        errorElement.textContent = "Name must be between 1 and 50 characters.";
-        errorElement.hidden = false;
+    // Validate author.
+    if (!author || author.length > 50) {
+        displayError(
+            errorElement,
+            "Name must be between 1 and 50 characters."
+        );
+
         return;
     }
 
-    if (text.length === 0 || text.length > 1000) {
-        errorElement.textContent = "Comment must be between 1 and 1000 characters.";
-        errorElement.hidden = false;
+    // Validate comment.
+    if (!text || text.length > 1000) {
+        displayError(
+            errorElement,
+            "Comment must be between 1 and 1000 characters."
+        );
+
         return;
     }
 
     submitButton.disabled = true;
 
     try {
-        const response = await fetch(
-            `api/lists/${encodeURIComponent(currentListId)}/comments`,
-            {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({
-                    author,
-                    text
-                })
-            }
+        await requestJson(
+            API.comments(listId),
+            jsonOptions("POST", {
+                author,
+                text
+            })
         );
 
-        if (!response.ok) {
-            throw new Error(`Failed to post comment (HTTP ${response.status})`);
+        // Clear comment text but preserve the author's name.
+        $("comment-text").value = "";
+
+        // Refresh comments without resetting pending list changes.
+        const list = await requestJson(API.list(listId));
+
+        if (state.currentListId === listId) {
+            renderComments(list.comments);
         }
-
-        // Clear only the comment text so the user can comment again
-        document.getElementById("comment-text").value = "";
-
-        // Refresh comments without resetting pending bird removals
-        const listResponse = await fetch(
-            `api/lists/${encodeURIComponent(currentListId)}`
-        );
-
-        if (!listResponse.ok) {
-            throw new Error("Comment posted, but failed to refresh comments");
-        }
-
-        const list = await listResponse.json();
-        renderComments(list.comments);
 
     } catch (error) {
         console.error("Failed to post comment:", error);
 
-        errorElement.textContent = error.message;
-        errorElement.hidden = false;
+        displayError(
+            errorElement,
+            error.message
+        );
 
     } finally {
         submitButton.disabled = false;
     }
-});
+}
+
+
+// ============================================================================
+// COMMENTS - EDITING
+// ============================================================================
+
+function editComment(comment, article) {
+    const listId = state.currentListId;
+
+    if (listId === null) {
+        return;
+    }
+
+    const textElement = article.querySelector(".comment-text");
+    const editButton = article.querySelector(".edit-comment");
+
+    // Text editor
+    const editor = document.createElement("textarea");
+
+    editor.value = comment.text;
+    editor.maxLength = 1000;
+    editor.rows = 3;
+
+    // Action buttons
+    const saveButton = createTextElement("button", "Save");
+    const cancelButton = createTextElement("button", "Cancel");
+
+    saveButton.type = "button";
+    cancelButton.type = "button";
+
+    const actions = document.createElement("div");
+    actions.classList.add("comment-edit-actions");
+
+    actions.append(saveButton, cancelButton);
+
+    // Enter editing mode.
+    textElement.hidden = true;
+    editButton.hidden = true;
+
+    article.append(editor, actions);
+    editor.focus();
+
+    function exitEditingMode() {
+        editor.remove();
+        actions.remove();
+
+        textElement.hidden = false;
+        editButton.hidden = false;
+    }
+
+    // Cancel editing.
+    cancelButton.addEventListener(
+        "click",
+        exitEditingMode
+    );
+
+    // Save edited comment.
+    saveButton.addEventListener("click", async () => {
+        const updatedText = editor.value.trim();
+
+        if (!updatedText || updatedText.length > 1000) {
+            alert(
+                "Comment must be between 1 and 1000 characters."
+            );
+
+            return;
+        }
+
+        saveButton.disabled = true;
+
+        try {
+            const result = await requestJson(
+                API.comment(listId, comment.id),
+                jsonOptions("PATCH", {
+                    text: updatedText
+                })
+            );
+
+            // Update displayed comment.
+            comment.text = result.text;
+            textElement.textContent = result.text;
+
+            exitEditingMode();
+
+        } catch (error) {
+            console.error("Failed to edit comment:", error);
+
+            alert(error.message);
+            saveButton.disabled = false;
+        }
+    });
+}
+
+
+// ============================================================================
+// RATINGS
+// ============================================================================
 
 function renderRatings(ratings) {
-    const summary = document.getElementById("rating-summary");
+    const summary = $("rating-summary");
 
     if (ratings.length === 0) {
         summary.textContent = "No ratings yet.";
         return;
     }
 
-    const total = ratings.reduce((sum, rating) => sum + rating, 0);
+    const total = ratings.reduce(
+        (sum, rating) => sum + rating,
+        0
+    );
+
     const average = total / ratings.length;
 
     summary.textContent =
-        `Average: ${average.toFixed(1)} / 5 (${ratings.length} rating${ratings.length === 1 ? "" : "s"})`;
+        `Average: ${average.toFixed(1)} / 5 ` +
+        `(${ratings.length} rating${ratings.length === 1 ? "" : "s"})`;
 }
 
-document.getElementById("rating-form").addEventListener("submit", async (event) => {
+async function submitRating(event) {
     event.preventDefault();
 
-    if (!currentListId) return;
+    const listId = state.currentListId;
 
-    const rating = Number(document.getElementById("rating-select").value);
+    if (listId === null) {
+        return;
+    }
 
-    const errorElement = document.getElementById("rating-error");
-    const submitButton = document.getElementById("submit-rating");
+    const rating = Number($("rating-select").value);
+
+    const errorElement = $("rating-error");
+    const submitButton = $("submit-rating");
 
     errorElement.hidden = true;
 
-    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
-        errorElement.textContent = "Please select a rating between 1 and 5.";
-        errorElement.hidden = false;
+    // Validate rating.
+    if (
+        !Number.isInteger(rating) ||
+        rating < 1 ||
+        rating > 5
+    ) {
+        displayError(
+            errorElement,
+            "Please select a rating between 1 and 5."
+        );
+
         return;
     }
 
     submitButton.disabled = true;
 
     try {
-        const response = await fetch(
-            `api/lists/${encodeURIComponent(currentListId)}/ratings`,
-            {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({ rating })
-            }
+        const result = await requestJson(
+            API.ratings(listId),
+            jsonOptions("POST", { rating })
         );
 
-        const result = await response.json();
-
-        if (!response.ok) {
-            throw new Error(result.error || "Failed to submit rating");
+        // Update summary without resetting pending list changes.
+        if (state.currentListId === listId) {
+            renderRatings(result.ratings);
+            $("rating-form").reset();
         }
-
-        // Update displayed ratings
-        renderRatings(result.ratings);
-
-        // Reset dropdown
-        document.getElementById("rating-form").reset();
 
     } catch (error) {
         console.error("Failed to submit rating:", error);
 
-        errorElement.textContent = error.message;
-        errorElement.hidden = false;
+        displayError(
+            errorElement,
+            error.message
+        );
 
     } finally {
         submitButton.disabled = false;
     }
-});
+}
 
-document.getElementById("list-privacy").addEventListener("change", async (event) => {
-    if (currentListId === null) return;
+
+// ============================================================================
+// PRIVACY
+// ============================================================================
+
+async function updateListPrivacy(event) {
+    const listId = state.currentListId;
+
+    if (listId === null) {
+        return;
+    }
 
     const select = event.target;
-    const status = document.getElementById("privacy-status");
+    const status = $("privacy-status");
 
     const isPrivate = select.value === "true";
     const previousValue = String(!isPrivate);
@@ -544,135 +784,128 @@ document.getElementById("list-privacy").addEventListener("change", async (event)
     status.textContent = "Saving...";
 
     try {
-        const response = await fetch(
-            `api/lists/${encodeURIComponent(currentListId)}/privacy`,
-            {
-                method: "PATCH",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({
-                    private: isPrivate
-                })
-            }
+        const updatedList = await requestJson(
+            API.privacy(listId),
+            jsonOptions("PATCH", {
+                private: isPrivate
+            })
         );
 
-        if (!response.ok) {
-            throw new Error("Failed to update visibility");
+        // Update modification timestamp.
+        if (state.currentListId === listId) {
+            updateTimestamp(
+                $("modal-list-modified"),
+                updatedList.modifiedAt
+            );
+
+            status.textContent = "Saved!";
         }
 
-        const updatedList = await response.json();
-
-        // Update the modification timestamp
-        const modifiedAt = document.getElementById("modal-list-modified");
-
-        modifiedAt.dateTime = updatedList.modifiedAt;
-        modifiedAt.textContent =
-            new Date(updatedList.modifiedAt).toLocaleString();
-
-        status.textContent = "Saved!";
-
-        // Refresh list cards to update the privacy badges
+        // Refresh list cards to update privacy badges.
         await loadLists();
 
     } catch (error) {
         console.error("Failed to update privacy:", error);
 
-        // Revert the dropdown
-        select.value = previousValue;
-        status.textContent = "Failed to save";
+        if (state.currentListId === listId) {
+            select.value = previousValue;
+            status.textContent = "Failed to save";
+        }
 
     } finally {
         select.disabled = false;
     }
-});
-
-function editComment(comment, article) {
-    const editor = document.createElement("textarea");
-    editor.value = comment.text;
-    editor.maxLength = 500;
-    editor.rows = 3;
-
-    const saveButton = document.createElement("button");
-    saveButton.type = "button";
-    saveButton.textContent = "Save";
-
-    const cancelButton = document.createElement("button");
-    cancelButton.type = "button";
-    cancelButton.textContent = "Cancel";
-
-    const actions = document.createElement("div");
-    actions.classList.add("comment-edit-actions");
-    actions.append(saveButton, cancelButton);
-
-    // Replace comment content with editor
-    const text = article.querySelector(".comment-text");
-    const editButton = article.querySelector(".edit-comment");
-
-    text.hidden = true;
-    editButton.hidden = true;
-
-    article.append(editor, actions);
-    editor.focus();
-
-    cancelButton.addEventListener("click", () => {
-        editor.remove();
-        actions.remove();
-
-        text.hidden = false;
-        editButton.hidden = false;
-    });
-
-    saveButton.addEventListener("click", async () => {
-        const updatedText = editor.value.trim();
-
-        if (!updatedText) {
-            alert("Comment cannot be empty.");
-            return;
-        }
-
-        saveButton.disabled = true;
-
-        try {
-            const response = await fetch(
-                `api/lists/${encodeURIComponent(currentListId)}/comments/${encodeURIComponent(comment.id)}`,
-                {
-                    method: "PATCH",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify({
-                        text: updatedText
-                    })
-                }
-            );
-
-            const result = await response.json();
-
-            if (!response.ok) {
-                throw new Error(result.error || "Failed to update comment");
-            }
-
-            // Update the displayed comment
-            comment.text = result.text;
-            text.textContent = result.text;
-
-            // Exit editing mode
-            editor.remove();
-            actions.remove();
-
-            text.hidden = false;
-            editButton.hidden = false;
-
-        } catch (error) {
-            alert(error.message);
-            saveButton.disabled = false;
-        }
-    });
 }
 
-// ========================================
-// Initialize
-// ========================================
 
-loadLists();
+// ============================================================================
+// MODAL MANAGEMENT
+// ============================================================================
+
+function closeListModal() {
+    $("list-details-modal").close();
+
+    // Invalidate pending details requests.
+    state.detailsRequest++;
+
+    // Clear editing state.
+    state.currentListId = null;
+    state.removedBirdIds.clear();
+}
+
+function initListModal() {
+    // Close modal.
+    $("close-list-modal").addEventListener(
+        "click",
+        closeListModal
+    );
+
+    // Keep state consistent when the dialog closes via Escape.
+    $("list-details-modal").addEventListener(
+        "close",
+        () => {
+            state.detailsRequest++;
+            state.currentListId = null;
+            state.removedBirdIds.clear();
+        }
+    );
+
+    // Save list changes.
+    $("save-list").addEventListener(
+        "click",
+        saveListChanges
+    );
+
+    // Delete list.
+    $("delete-list").addEventListener(
+        "click",
+        deleteList
+    );
+
+    // Update save button when list name changes.
+    $("modal-list-name").addEventListener(
+        "input",
+        updateSaveButton
+    );
+
+    // Privacy changes.
+    $("list-privacy").addEventListener(
+        "change",
+        updateListPrivacy
+    );
+}
+
+
+// ============================================================================
+// COMMENTS & RATINGS INITIALIZATION
+// ============================================================================
+
+function initComments() {
+    $("comment-form").addEventListener(
+        "submit",
+        postComment
+    );
+}
+
+function initRatings() {
+    $("rating-form").addEventListener(
+        "submit",
+        submitRating
+    );
+}
+
+
+// ============================================================================
+// APPLICATION INITIALIZATION
+// ============================================================================
+
+function init() {
+    initListModal();
+    initComments();
+    initRatings();
+
+    // Load all lists.
+    loadLists();
+}
+
+init();

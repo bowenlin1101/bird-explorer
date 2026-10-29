@@ -4,68 +4,60 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Bird Lists</title>
-
     <link rel="stylesheet" href="styles.css">
     <script defer src="lists.js"></script>
 </head>
 <body>
-
+    <!-- Header & Navigation -->
     <header>
         <h1>Bird Explorer</h1>
-
-        <nav>
+        <nav aria-label="Main navigation">
             <a href="./">Explore Birds</a>
-            <a href="lists.html">Bird Lists</a>
+            <a href="lists.html" aria-current="page">Bird Lists</a>
         </nav>
     </header>
 
     <main>
         <h2>Bird Lists</h2>
 
-        <section id="lists-section">
-            <h3>Saved Lists</h3>
-
-            <ul id="lists-container">
-                <!-- Lists generated dynamically -->
-            </ul>
+        <!-- Saved Lists -->
+        <section id="lists-section" aria-labelledby="lists-heading">
+            <h3 id="lists-heading">Saved Lists</h3>
+            <ul id="lists-container"></ul>
         </section>
     </main>
 
-    <dialog id="list-details-modal">
+    <!-- List Details Modal -->
+    <dialog id="list-details-modal" aria-label="List details">
         <div class="list-name-editor">
             <label for="modal-list-name">List Name</label>
-            <input
-                type="text"
-                id="modal-list-name"
-                maxlength="20"
-                required
-            >
+            <input type="text" id="modal-list-name" minlength="1" maxlength="20" required>
         </div>
+
         <p id="modal-list-description"></p>
+
         <div class="list-timestamps">
             <p>Created At: <time id="modal-list-created"></time></p>
             <p>Modified At: <time id="modal-list-modified"></time></p>
         </div>
 
+        <!-- List Visibility -->
         <div class="list-visibility">
             <label for="list-privacy">Visibility:</label>
-        
             <select id="list-privacy">
                 <option value="true">Private</option>
                 <option value="false">Public</option>
             </select>
-        
-            <span id="privacy-status" role="status"></span>
+            <span id="privacy-status" role="status" aria-live="polite"></span>
         </div>
 
-        <section id="ratings-section">
-            <h3>Ratings</h3>
-        
+        <!-- Ratings -->
+        <section id="ratings-section" aria-labelledby="ratings-heading">
+            <h3 id="ratings-heading">Ratings</h3>
             <p id="rating-summary">No ratings yet.</p>
-        
+
             <form id="rating-form">
                 <label for="rating-select">Rate this list</label>
-        
                 <select id="rating-select" required>
                     <option value="" disabled selected>Select a rating...</option>
                     <option value="1">1 - Poor</option>
@@ -74,56 +66,42 @@
                     <option value="4">4 - Very Good</option>
                     <option value="5">5 - Excellent</option>
                 </select>
-        
-                <button type="submit" id="submit-rating">
-                    Submit Rating
-                </button>
+                <button type="submit" id="submit-rating">Submit Rating</button>
             </form>
-        
+
             <p id="rating-error" role="alert" hidden></p>
         </section>
-    
-        <h3>Birds</h3>
-        <ul id="modal-list-birds"></ul>
 
-        <section id="comments-section">
-            <h3>Comments (<span id="comment-count">0</span>)</h3>
-        
-            <div id="comments-container">
-                <!-- Comments generated dynamically -->
-            </div>
-        
+        <!-- Birds in List -->
+        <section aria-labelledby="list-birds-heading">
+            <h3 id="list-birds-heading">Birds</h3>
+            <ul id="modal-list-birds"></ul>
+        </section>
+
+        <!-- Comments -->
+        <section id="comments-section" aria-labelledby="comments-heading">
+            <h3 id="comments-heading">
+                Comments (<span id="comment-count">0</span>)
+            </h3>
+            <div id="comments-container"></div>
+
             <h4>Leave a Comment</h4>
-        
             <form id="comment-form">
                 <div class="form-group">
                     <label for="comment-author">Your Name</label>
-                    <input
-                        type="text"
-                        id="comment-author"
-                        maxlength="50"
-                        required
-                    >
+                    <input type="text" id="comment-author" minlength="1" maxlength="50" required>
                 </div>
-        
                 <div class="form-group">
                     <label for="comment-text">Comment</label>
-                    <textarea
-                        id="comment-text"
-                        maxlength="500"
-                        rows="3"
-                        required
-                    ></textarea>
+                    <textarea id="comment-text" minlength="1" maxlength="1000" rows="3" required></textarea>
                 </div>
-        
+
                 <p id="comment-error" role="alert" hidden></p>
-        
-                <button type="submit" id="post-comment">
-                    Post Comment
-                </button>
+                <button type="submit" id="post-comment">Post Comment</button>
             </form>
         </section>
-    
+
+        <!-- List Actions -->
         <div class="modal-actions">
             <button type="button" id="save-list" disabled>Save List</button>
             <button type="button" id="delete-list">Delete List</button>

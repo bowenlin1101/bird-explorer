@@ -1,20 +1,18 @@
 <!DOCTYPE html>
 <html lang="en">
-  <head>
+<head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <script defer src="lab3.js"></script>
     <title>Bird Explorer</title>
     <link rel="stylesheet" href="styles.css">
     <script defer src="lab3.js"></script>
-  </head>
-  <body>
-
+</head>
+<body>
+    <!-- Header & Navigation -->
     <header>
-      <h1>Bird Explorer</h1>
-
-        <nav>
-            <a href="./">Explore Birds</a>
+        <h1>Bird Explorer</h1>
+        <nav aria-label="Main navigation">
+            <a href="./" aria-current="page">Explore Birds</a>
             <a href="lists.html">Bird Lists</a>
         </nav>
     </header>
@@ -22,52 +20,39 @@
     <main>
         <h2>Explore Birds</h2>
 
-        <!-- Search -->
-        <section id="search-section">
+        <!-- Search & Filtering -->
+        <section id="search-section" aria-label="Bird search and filters">
             <form id="search-form">
                 <fieldset id="search-modes">
                     <legend>Search by:</legend>
-            
                     <label>
                         <input type="radio" name="search-mode" value="name" checked>
                         Bird Name
                     </label>
-            
                     <label>
                         <input type="radio" name="search-mode" value="order">
-                        Order & Family
+                        Order &amp; Family
                     </label>
-            
                     <label>
                         <input type="radio" name="search-mode" value="family">
                         Family Name
                     </label>
-            
                     <label>
                         <input type="radio" name="search-mode" value="location">
                         Range / Locality
                     </label>
-            
                     <label>
                         <input type="radio" name="search-mode" value="iucn">
                         IUCN Status
                     </label>
                 </fieldset>
-            
-                <!-- Text search -->
+
                 <div id="text-search-fields">
-                    <input
-                        type="search"
-                        id="bird-search"
-                        placeholder="Search common or scientific bird name..."
-                        minlength="4"
-                        maxlength="100"
-                    >
+                    <input type="search" id="bird-search" aria-label="Search birds"
+                           placeholder="Search bird name..." maxlength="100">
                     <button type="submit">Search</button>
                 </div>
-                
-            
-                <!-- Order & Family search -->
+
                 <div id="order-search-fields" hidden>
                     <div class="form-group">
                         <label for="order-select">Order</label>
@@ -75,7 +60,6 @@
                             <option value="">Select an order...</option>
                         </select>
                     </div>
-            
                     <div class="form-group">
                         <label for="family-select">Family</label>
                         <select id="family-select" disabled>
@@ -83,11 +67,9 @@
                         </select>
                     </div>
                 </div>
-            
-                <!-- IUCN search -->
+
                 <div id="iucn-search-fields" hidden>
                     <label for="iucn-select">Conservation Status</label>
-            
                     <select id="iucn-select">
                         <option value="">Select a status...</option>
                         <option value="LC">Least Concern</option>
@@ -105,104 +87,69 @@
         </section>
 
         <!-- Bird Selection -->
-        <section id="selection-section">
+        <section id="selection-section" aria-label="Bird selection">
             <label>
                 <input type="checkbox" id="select-all">
                 Select All on Page
             </label>
-        
-            <span id="selection-count">0 birds selected</span>
-        
-            <button type="button" id="unselect-all" hidden>
-                Unselect All
-            </button>
-        
-            <button type="button" id="add-selected" disabled>
-                Add Selected to List
-            </button>
+            <span id="selection-count" aria-live="polite">0 birds selected</span>
+            <button type="button" id="unselect-all" hidden>Unselect All</button>
+            <button type="button" id="add-selected" disabled>Add Selected to List</button>
         </section>
 
         <!-- Bird Results -->
-        <section id="birds-section">
-            <h3>Birds</h3>
-
+        <section id="birds-section" aria-labelledby="birds-heading">
+            <h3 id="birds-heading">Birds</h3>
             <ul id="bird-list"></ul>
-            <nav id="pagination" aria-label="Bird pages"></nav>
+            <nav id="pagination" aria-label="Bird result pages"></nav>
         </section>
     </main>
-    <!-- Details modal-->
-    <dialog id="bird-details-modal">
+
+    <!-- Bird Details Modal -->
+    <dialog id="bird-details-modal" aria-labelledby="modal-bird-name"
+            aria-describedby="modal-scientific-name">
         <h2 id="modal-bird-name"></h2>
         <p id="modal-scientific-name"></p>
-    
         <dl id="modal-bird-info"></dl>
-    
-        <a id="modal-ebird-link" target="_blank" rel="noopener noreferrer">
+        <a id="modal-ebird-link" target="_blank" rel="noopener noreferrer" hidden>
             View on eBird
         </a>
-    
         <div>
             <button type="button" id="modal-close">Close</button>
         </div>
     </dialog>
 
-    <dialog id="add-to-list-modal">
-        <h2>Add Birds to List</h2>
-    
+    <!-- Add Birds to List Modal -->
+    <dialog id="add-to-list-modal" aria-labelledby="add-to-list-heading">
+        <h2 id="add-to-list-heading">Add Birds to List</h2>
         <p id="add-to-list-count"></p>
-    
+
         <form id="create-list-form">
-    
-            <!-- Select existing list or create new -->
             <div class="form-group">
                 <label for="list-select">Select List</label>
-    
                 <select id="list-select" required>
                     <option value="" disabled selected>Select a list...</option>
                     <option value="new">+ Create New List</option>
                 </select>
             </div>
-    
-            <!-- Only visible when creating a new list -->
+
             <div id="new-list-fields" hidden>
-    
                 <div class="form-group">
                     <label for="list-name">List Name</label>
-                    <input
-                        type="text"
-                        id="list-name"
-                        maxlength="20"
-                        required
-                    >
+                    <input type="text" id="list-name" minlength="1" maxlength="20">
                 </div>
-    
                 <div class="form-group">
-                    <label for="list-description">
-                        Description (Optional)
-                    </label>
-                    <textarea
-                        id="list-description"
-                        maxlength="500"
-                        rows="3"
-                    ></textarea>
+                    <label for="list-description">Description (Optional)</label>
+                    <textarea id="list-description" maxlength="500" rows="3"></textarea>
                 </div>
-    
             </div>
-    
+
             <p id="create-list-error" role="alert" hidden></p>
-    
             <div class="modal-actions">
-                <button type="button" id="cancel-create-list">
-                    Cancel
-                </button>
-    
-                <button type="submit" id="submit-create-list">
-                    Add Birds
-                </button>
+                <button type="button" id="cancel-create-list">Cancel</button>
+                <button type="submit" id="submit-create-list">Add Birds</button>
             </div>
-    
         </form>
     </dialog>
-  </body>
+</body>
 </html>
-

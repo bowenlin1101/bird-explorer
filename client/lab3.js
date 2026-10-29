@@ -1,680 +1,890 @@
-// ========================================
-// Helper Functions
-// ========================================
+// ============================================================================
+// CONFIGURATION & UTILITIES
+// ============================================================================
 
-function getConservationStatus(code) {
-    const statuses = {
-        LC: "Least Concern",
-        NT: "Near Threatened",
-        VU: "Vulnerable",
-        EN: "Endangered",
-        CR: "Critically Endangered",
-        EW: "Extinct in the Wild",
-        EX: "Extinct",
-        DD: "Data Deficient",
-        NE: "Not Evaluated"
-    };
+const API = {
+    birds: "api/birds",
+    bird: id => `api/birds/${encodeURIComponent(id)}`,
+    lists: "api/lists",
+    list: id => `api/lists/${encodeURIComponent(id)}`,
+    orders: "api/orders",
+    families: order =>
+        `api/orders/${encodeURIComponent(order)}/families?language=0`
+};
 
-    return statuses[code] || code;
+const $ = id => document.getElementById(id);
+
+const STATUS_LABELS = {
+    LC: "Least Concern",
+    NT: "Near Threatened",
+    VU: "Vulnerable",
+    EN: "Endangered",
+    CR: "Critically Endangered",
+    EW: "Extinct in the Wild",
+    EX: "Extinct",
+    DD: "Data Deficient",
+    NE: "Not Evaluated"
+};
+
+const state = {
+    selectedBirdIds: new Set(),
+    filters: {},
+    birdRequest: 0,
+    ordersRequest: 0,
+    familiesRequest: 0,
+    detailsRequest: 0
+};
+
+async function requestJson(url, options) {
+    const response = await fetch(url, options);
+
+    // Handle responses that are not valid JSON.
+    const data = await response.json().catch(() => null);
+
+    if (!response.ok) {
+        throw new Error(
+            data?.error || `Request failed (${response.status})`
+        );
+    }
+
+    return data;
 }
 
-const selectedBirdIds = new Set();
+function jsonOptions(method, body) {
+    return {
+        method,
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify(body)
+    };
+}
+
+function displayError(element, message) {
+    element.textContent = message;
+    element.hidden = false;
+}
+
+function createTextElement(tag, value) {
+    const element = document.createElement(tag);
+    element.textContent = value ?? "";
+    return element;
+}
+
+
+// ============================================================================
+// BIRD SELECTION
+// ============================================================================
+
+function birdCheckboxes() {
+    return [
+        ...document.querySelectorAll(
+            '#bird-list input[name="selected-birds"]'
+        )
+    ];
+}
 
 function updateSelectionToolbar() {
-    const count = selectedBirdIds.size;
+    const count = state.selectedBirdIds.size;
 
-    document.getElementById("selection-count").textContent =
+    $("selection-count").textContent =
         `${count} bird${count === 1 ? "" : "s"} selected`;
 
-    document.getElementById("unselect-all").hidden = count === 0;
+    $("unselect-all").hidden = count === 0;
+    $("add-selected").disabled = count === 0;
 
-    document.getElementById("add-selected").disabled = count === 0;
+    // Update Select All based on the currently displayed page.
+    const checkboxes = birdCheckboxes();
 
-    // Update Select All checkbox for the current page
-    const checkboxes = document.querySelectorAll(
-        '#bird-list input[name="selected-birds"]'
-    );
+    const selectedOnPage = checkboxes.filter(
+        checkbox => checkbox.checked
+    ).length;
 
-    const selectAll = document.getElementById("select-all");
+    const selectAll = $("select-all");
 
     selectAll.checked =
         checkboxes.length > 0 &&
-        [...checkboxes].every(checkbox => checkbox.checked);
+        selectedOnPage === checkboxes.length;
 
     selectAll.indeterminate =
-        [...checkboxes].some(checkbox => checkbox.checked) &&
-        !selectAll.checked;
+        selectedOnPage > 0 &&
+        selectedOnPage < checkboxes.length;
 }
 
-document.getElementById("select-all").addEventListener("change", (event) => {
-    const checked = event.target.checked;
+function clearBirdSelection() {
+    state.selectedBirdIds.clear();
 
-    const checkboxes = document.querySelectorAll(
-        '#bird-list input[name="selected-birds"]'
-    );
-
-    checkboxes.forEach(checkbox => {
-        checkbox.checked = checked;
-
-        if (checked) {
-            selectedBirdIds.add(checkbox.value);
-        } else {
-            selectedBirdIds.delete(checkbox.value);
-        }
-    });
-
-    updateSelectionToolbar();
-});
-
-document.getElementById("unselect-all").addEventListener("click", () => {
-    selectedBirdIds.clear();
-
-    document.querySelectorAll(
-        '#bird-list input[name="selected-birds"]'
-    ).forEach(checkbox => {
+    birdCheckboxes().forEach(checkbox => {
         checkbox.checked = false;
     });
 
     updateSelectionToolbar();
-});
+}
 
-// Bird Card Generation
-function createBirdCard(id, bird) {
-    const li = document.createElement("li");
+function initSelection() {
+    $("select-all").addEventListener("change", event => {
+        const checked = event.target.checked;
 
-    // Checkbox
-    const checkbox = document.createElement("input");
-    checkbox.type = "checkbox";
-    checkbox.name = "selected-birds";
-    checkbox.value = id;
+        for (const checkbox of birdCheckboxes()) {
+            checkbox.checked = checked;
 
-    // Restore selection when rendering a new page
-    checkbox.checked = selectedBirdIds.has(id);
-
-    checkbox.addEventListener("change", () => {
-        if (checkbox.checked) {
-            selectedBirdIds.add(id);
-        } else {
-            selectedBirdIds.delete(id);
+            if (checked) {
+                state.selectedBirdIds.add(checkbox.value);
+            } else {
+                state.selectedBirdIds.delete(checkbox.value);
+            }
         }
 
         updateSelectionToolbar();
     });
 
-    // Bird name
-    const name = document.createElement("h4");
-    name.textContent = bird.English_name;
+    $("unselect-all").addEventListener(
+        "click",
+        clearBirdSelection
+    );
+
+    $("add-selected").addEventListener(
+        "click",
+        openAddToListModal
+    );
+}
+
+
+// ============================================================================
+// BIRD CARD RENDERING
+// ============================================================================
+
+function createBirdCard(id, bird) {
+    const card = document.createElement("li");
+
+    // Selection checkbox
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.name = "selected-birds";
+    checkbox.value = id;
+    checkbox.checked = state.selectedBirdIds.has(id);
+
+    checkbox.addEventListener("change", () => {
+        if (checkbox.checked) {
+            state.selectedBirdIds.add(id);
+        } else {
+            state.selectedBirdIds.delete(id);
+        }
+
+        updateSelectionToolbar();
+    });
 
     // Scientific name
-    const scientificName = document.createElement("p");
-    const em = document.createElement("em");
-    em.textContent = bird.Scientific_name;
-    scientificName.appendChild(em);
+    const scientificName = createTextElement(
+        "em",
+        bird.Scientific_name
+    );
 
-    // Family
-    const family = document.createElement("p");
-    family.textContent = `Family: ${bird.Family_e}`;
+    const scientificParagraph = document.createElement("p");
+    scientificParagraph.append(scientificName);
 
-    // Conservation status
-    const conservation = document.createElement("p");
-    conservation.textContent =
-        `Conservation Status: ${getConservationStatus(bird.IUCN)} (${bird.IUCN})`;
+    // Details button
+    const detailsButton = createTextElement(
+        "button",
+        "View Details"
+    );
 
-    // View details button
-    const detailsButton = document.createElement("button");
     detailsButton.type = "button";
-    detailsButton.textContent = "View Details";
 
     detailsButton.addEventListener("click", () => {
         showBirdDetails(id);
     });
 
     // Assemble card
-    li.append(
+    card.append(
         checkbox,
-        name,
-        scientificName,
-        family,
-        conservation,
+
+        createTextElement(
+            "h4",
+            bird.English_name
+        ),
+
+        scientificParagraph,
+
+        createTextElement(
+            "p",
+            `Family: ${bird.Family_e}`
+        ),
+
+        createTextElement(
+            "p",
+            `Conservation Status: ${
+                STATUS_LABELS[bird.IUCN] || bird.IUCN
+            } (${bird.IUCN})`
+        ),
+
         detailsButton
     );
 
-    return li;
+    return card;
 }
 
-// Clear existing cards and render bird
 function renderBirds(birds) {
-    const birdList = document.getElementById("bird-list");
+    const cards = Object.entries(birds).map(
+        ([id, bird]) => createBirdCard(id, bird)
+    );
 
-    birdList.replaceChildren();
+    $("bird-list").replaceChildren(...cards);
 
-    // Generate new cards
-    for (const [id, bird] of Object.entries(birds)) {
-        const card = createBirdCard(id, bird);
-        birdList.appendChild(card);
-    }
     updateSelectionToolbar();
 }
 
 
-// ========================================
-// Bird Details Modal
-// ========================================
-
-const modal = document.getElementById("bird-details-modal");
-
-let currentBirdId = null;
-
+// ============================================================================
+// BIRD DETAILS MODAL
+// ============================================================================
 
 async function showBirdDetails(id) {
-    currentBirdId = id;
+    const requestId = ++state.detailsRequest;
 
     try {
-        const response = await fetch(`api/birds/${encodeURIComponent(id)}`);
+        const bird = await requestJson(API.bird(id));
 
-        if (!response.ok) {
-            throw new Error("Failed to retrieve bird details");
+        // Ignore outdated responses.
+        if (requestId !== state.detailsRequest) {
+            return;
         }
 
-        const bird = await response.json();
-
-        // Bird name
-        document.getElementById("modal-bird-name").textContent =
+        $("modal-bird-name").textContent =
             bird.English_name;
 
-        // Scientific name
-        document.getElementById("modal-scientific-name").textContent =
+        $("modal-scientific-name").textContent =
             bird.Scientific_name;
 
         // Bird attributes
-        const birdInfo = document.getElementById("modal-bird-info");
-        birdInfo.replaceChildren();
-
         const attributes = {
-            "Order": bird.Order,
-            "Family": bird.Family,
+            Order: bird.Order,
+            Family: bird.Family,
             "Common Family": bird.Family_e,
-            "Conservation Status": getConservationStatus(bird.IUCN),
-            "Range": bird.Range || "Not available",
-            "Locality": bird.Locality || "Not available"
+            "Conservation Status":
+                STATUS_LABELS[bird.IUCN] || bird.IUCN,
+            Range: bird.Range || "Not available",
+            Locality: bird.Locality || "Not available"
         };
 
-        for (const [label, value] of Object.entries(attributes)) {
-            const dt = document.createElement("dt");
-            dt.textContent = label;
+        const nodes = Object.entries(attributes).flatMap(
+            ([label, value]) => [
+                createTextElement("dt", label),
+                createTextElement("dd", value)
+            ]
+        );
 
-            const dd = document.createElement("dd");
-            dd.textContent = value;
-
-            birdInfo.append(dt, dd);
-        }
+        $("modal-bird-info").replaceChildren(...nodes);
 
         // eBird link
-        const ebirdLink = document.getElementById("modal-ebird-link");
+        const ebirdLink = $("modal-ebird-link");
 
         if (bird.eBird) {
             ebirdLink.href =
-                `https://ebird.org/species/${encodeURIComponent(bird.eBird)}`;
-
-            ebirdLink.hidden = false;
+                `https://ebird.org/species/${
+                    encodeURIComponent(bird.eBird)
+                }`;
         } else {
             ebirdLink.removeAttribute("href");
-            ebirdLink.hidden = true;
         }
 
+        ebirdLink.hidden = !bird.eBird;
+
         // Open modal
-        modal.showModal();
+        const modal = $("bird-details-modal");
+
+        if (!modal.open) {
+            modal.showModal();
+        }
+
     } catch (error) {
-        console.error("Failed to load bird details:", error);
+        if (requestId !== state.detailsRequest) {
+            return;
+        }
+
+        console.error(
+            "Failed to load bird details:",
+            error
+        );
+
         alert("Failed to load bird details.");
     }
 }
 
+function initDetailsModal() {
+    const modal = $("bird-details-modal");
 
-// Close button
-document.getElementById("modal-close").addEventListener("click", () => {
-    modal.close();
-});
-
-
-// Close when clicking outside the modal
-modal.addEventListener("click", (event) => {
-    if (event.target !== modal) return;
-
-    // Only close when the click is outside the dialog's content box
-    const rect = modal.getBoundingClientRect();
-
-    const outside =
-        event.clientX < rect.left ||
-        event.clientX > rect.right ||
-        event.clientY < rect.top ||
-        event.clientY > rect.bottom;
-
-    if (outside) {
+    // Close button
+    $("modal-close").addEventListener("click", () => {
         modal.close();
-    }
-});
+    });
 
-document.getElementById("add-selected").addEventListener("click", () => {
-    openAddToListModal();
-});
-
-document.getElementById("cancel-create-list").addEventListener("click", () => {
-    addToListModal.close();
-});
-
-const addToListModal = document.getElementById("add-to-list-modal");
-
-async function openAddToListModal() {
-    if (selectedBirdIds.size === 0) {
-        return;
-    }
-
-    document.getElementById("add-to-list-count").textContent =
-        `${selectedBirdIds.size} bird(s) selected`;
-
-    document.getElementById("create-list-form").reset();
-
-    document.getElementById("new-list-fields").hidden = true;
-    document.getElementById("list-name").required = false;
-
-    document.getElementById("create-list-error").hidden = true;
-
-    const submitButton = document.getElementById("submit-create-list");
-    submitButton.textContent = "Add Birds";
-
-    // Open immediately, then retrieve lists
-    addToListModal.showModal();
-
-    try {
-        submitButton.disabled = true;
-
-        await loadListOptions();
-
-    } catch (error) {
-        const errorElement = document.getElementById("create-list-error");
-
-        errorElement.textContent = error.message;
-        errorElement.hidden = false;
-
-    } finally {
-        submitButton.disabled = false;
-    }
-}
-
-async function loadListOptions() {
-    const select = document.getElementById("list-select");
-
-    // Clear existing options
-    select.replaceChildren();
-
-    // Placeholder
-    const placeholder = new Option("Select a list...", "");
-    placeholder.disabled = true;
-    placeholder.selected = true;
-    select.add(placeholder);
-
-    // Retrieve existing lists
-    const response = await fetch("api/lists");
-
-    if (!response.ok) {
-        throw new Error("Failed to retrieve lists");
-    }
-
-    const lists = await response.json();
-
-    for (const list of lists) {
-        select.add(new Option(list.name, list.id));
-    }
-
-    // Create new list option
-    select.add(new Option("+ Create New List", "new"));
-}
-
-document.getElementById("list-select").addEventListener("change", (event) => {
-    const creatingNew = event.target.value === "new";
-
-    const fields = document.getElementById("new-list-fields");
-    const nameInput = document.getElementById("list-name");
-    const submitButton = document.getElementById("submit-create-list");
-
-    fields.hidden = !creatingNew;
-    nameInput.required = creatingNew;
-
-    submitButton.textContent = creatingNew ? "Create List" : "Add Birds";
-});
-
-document.getElementById("create-list-form").addEventListener("submit", async (event) => {
-    event.preventDefault();
-
-    const selectedList = document.getElementById("list-select").value;
-
-    const name = document.getElementById("list-name").value.trim();
-    const description = document.getElementById("list-description").value.trim();
-
-    const errorElement = document.getElementById("create-list-error");
-    const submitButton = document.getElementById("submit-create-list");
-
-    errorElement.hidden = true;
-
-    if (!selectedList) {
-        errorElement.textContent = "Please select a list.";
-        errorElement.hidden = false;
-        return;
-    }
-
-    const creatingNew = selectedList === "new";
-
-    if (creatingNew && (name.length === 0 || Array.from(name).length > 20)) {
-        errorElement.textContent = "List name must be between 1 and 20 characters.";
-        errorElement.hidden = false;
-        return;
-    }
-
-    if (creatingNew && description.length > 500) {
-        errorElement.textContent = "Description cannot exceed 500 characters.";
-        errorElement.hidden = false;
-        return;
-    }
-
-    submitButton.disabled = true;
-
-    try {
-        let response;
-
-        if (creatingNew) {
-            response = await fetch("api/lists", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({
-                    name,
-                    description,
-                    birdIds: [...selectedBirdIds]
-                })
-            });
-
-        } else {
-            response = await fetch(`api/lists/${encodeURIComponent(selectedList)}`, {
-                method: "PATCH",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({
-                    birdIds: [...selectedBirdIds]
-                })
-            });
-        }
-        const result = await response.json();
-
-        if (!response.ok) {
-            throw new Error(result.error || "Failed to save birds");
+    // Close when clicking outside the modal content.
+    modal.addEventListener("click", event => {
+        if (event.target !== modal) {
+            return;
         }
 
-        addToListModal.close();
+        const bounds = modal.getBoundingClientRect();
 
-        // Clear selected birds
-        selectedBirdIds.clear();
+        const outside =
+            event.clientX < bounds.left ||
+            event.clientX > bounds.right ||
+            event.clientY < bounds.top ||
+            event.clientY > bounds.bottom;
 
-        document.querySelectorAll(
-            '#bird-list input[name="selected-birds"]'
-        ).forEach(checkbox => {
-            checkbox.checked = false;
-        });
-
-        updateSelectionToolbar();
-
-        alert("Birds added successfully!");
-
-    } catch (error) {
-        errorElement.textContent = error.message;
-        errorElement.hidden = false;
-
-    } finally {
-        submitButton.disabled = false;
-    }
-});
-
-function renderPagination(pagination) {
-    const nav = document.getElementById("pagination");
-    nav.replaceChildren();
-
-    const { page, totalPages } = pagination;
-
-    // Previous button
-    if (page > 1) {
-        nav.appendChild(createPageButton("← Previous", page - 1));
-    }
-
-    // Calculate visible page range
-    let start = Math.max(1, page - 2);
-    let end = Math.min(totalPages, start + 4);
-
-    start = Math.max(1, end - 4);
-
-    // Numbered page buttons
-    for (let i = start; i <= end; i++) {
-        const button = createPageButton(i, i);
-
-        if (i === page) {
-            button.disabled = true;
-            button.setAttribute("aria-current", "page");
+        if (outside) {
+            modal.close();
         }
-
-        nav.appendChild(button);
-    }
-
-    // Next button
-    if (page < totalPages) {
-        nav.appendChild(createPageButton("Next →", page + 1));
-    }
+    });
 }
 
-function createPageButton(label, page) {
-    const button = document.createElement("button");
+
+// ============================================================================
+// PAGINATION
+// ============================================================================
+
+function createPageButton(label, page, active = false) {
+    const button = createTextElement("button", label);
 
     button.type = "button";
-    button.textContent = label;
+    button.disabled = active;
 
-    button.addEventListener("click", () => {
-        loadBirds(page);
-    });
+    if (active) {
+        button.setAttribute("aria-current", "page");
+    } else {
+        button.addEventListener("click", () => {
+            loadBirds(page);
+        });
+    }
 
     return button;
 }
 
-const searchModeInputs = document.querySelectorAll(
-    'input[name="search-mode"]'
-);
+function renderPagination({ page, totalPages }) {
+    const buttons = [];
 
-const textFields = document.getElementById("text-search-fields");
-const orderFields = document.getElementById("order-search-fields");
-const iucnFields = document.getElementById("iucn-search-fields");
-
-searchModeInputs.forEach(radio => {
-    radio.addEventListener("change", async () => {
-        const mode = document.querySelector(
-            'input[name="search-mode"]:checked'
-        ).value;
-
-        textFields.hidden = !["name", "family", "location"].includes(mode);
-        orderFields.hidden = mode !== "order";
-        iucnFields.hidden = mode !== "iucn";
-
-        const searchInput = document.getElementById("bird-search");
-
-        const placeholders = {
-            name: "Search bird name...",
-            family: "Search family name...",
-            location: "Search range or locality..."
-        };
-
-        searchInput.placeholder = placeholders[mode] || "";
-
-        // Reset inactive search fields
-        searchInput.value = "";
-        document.getElementById("order-select").value = "";
-
-        const familySelect = document.getElementById("family-select");
-
-        familySelect.replaceChildren(
-            new Option("Select a family...", "")
+    // Previous button
+    if (page > 1) {
+        buttons.push(
+            createPageButton("← Previous", page - 1)
         );
-
-        familySelect.disabled = true;
-        document.getElementById("iucn-select").value = "";
-
-        // Fetch orders when this search mode is selected
-        if (mode === "order") {
-            await loadOrders();
-        }
-    });
-});
-
-document.getElementById("family-select").addEventListener("change", (event) => {
-    const family = event.target.value;
-    const order = document.getElementById("order-select").value;
-
-    if (!order || !family) return;
-
-    loadBirds(1, { order, family });
-});
-
-async function loadOrders() {
-    const select = document.getElementById("order-select");
-
-    select.replaceChildren(new Option("Select an order...", ""));
-    select.disabled = true;
-
-    try {
-        const response = await fetch("api/orders");
-
-        if (!response.ok) {
-            throw new Error("Failed to retrieve orders");
-        }
-
-        const orders = await response.json();
-
-        for (const order of orders) {
-            select.add(new Option(order, order));
-        }
-
-    } catch (error) {
-        console.error("Failed to load orders:", error);
-    } finally {
-        select.disabled = false;
     }
-}
 
-document.getElementById("order-select").addEventListener("change", async (event) => {
-    const order = event.target.value;
-    const familySelect = document.getElementById("family-select");
-
-    // Clear previously loaded families
-    familySelect.replaceChildren(
-        new Option("Select a family...", "")
+    // Calculate visible page range.
+    const start = Math.max(
+        1,
+        Math.min(page - 2, totalPages - 4)
     );
 
-    familySelect.disabled = true;
+    const end = Math.min(
+        totalPages,
+        start + 4
+    );
 
-    if (!order) return;
-
-    try {
-        const response = await fetch(
-            `api/orders/${encodeURIComponent(order)}/families?language=0`
+    // Numbered buttons
+    for (let number = start; number <= end; number++) {
+        buttons.push(
+            createPageButton(
+                number,
+                number,
+                number === page
+            )
         );
-
-        if (!response.ok) {
-            throw new Error("Failed to retrieve families");
-        }
-
-        const families = await response.json();
-
-        for (const family of families) {
-            familySelect.add(new Option(family, family));
-        }
-
-        familySelect.disabled = false;
-
-    } catch (error) {
-        console.error("Failed to load families:", error);
     }
-});
 
-document.getElementById("search-form").addEventListener("submit", (event) => {
-    event.preventDefault();
-
-    const mode = document.querySelector(
-        'input[name="search-mode"]:checked'
-    ).value;
-
-    const search = document.getElementById("bird-search").value.trim();
-
-    if (mode === "name") {
-        loadBirds(1, { search });
-    } else if (mode === "family") {
-        if (search.length < 4) {
-            alert("Please enter at least 4 characters.");
-            return;
-        }
-
-        loadBirds(1, { familySearch: search });
-    } else if (mode === "location") {
-        if (search.length < 4) {
-            alert("Please enter at least 4 characters.");
-            return;
-        }
-    
-        loadBirds(1, { location: search });
+    // Next button
+    if (page < totalPages) {
+        buttons.push(
+            createPageButton("Next →", page + 1)
+        );
     }
-});
 
-document.getElementById("iucn-select").addEventListener("change", (event) => {
-    const iucn = event.target.value;
-
-    if (!iucn) return;
-
-    loadBirds(1, { iucn });
-});
-
-// Clear validation errors when the input changes
-document.getElementById("bird-search").addEventListener("input", (event) => {
-    event.target.setCustomValidity("");
-});
+    $("pagination").replaceChildren(...buttons);
+}
 
 
-let currentPage = 1;
-let currentSearch = "";
-let currentFilters = {};
+// ============================================================================
+// BIRD DATA LOADING
+// ============================================================================
 
-async function loadBirds(page = 1, filters = currentFilters) {
-    currentPage = page;
-    currentFilters = filters;
+async function loadBirds(page = 1, filters = state.filters) {
+    // Only the most recent request should update the UI.
+    const requestId = ++state.birdRequest;
+
+    state.filters = { ...filters };
 
     const params = new URLSearchParams({
         page,
-        ...filters
+        ...state.filters
     });
 
-    console.log("Requesting:", `api/birds?${params}`);
-
     try {
-        const response = await fetch(`api/birds?${params}`);
+        const result = await requestJson(
+            `${API.birds}?${params}`
+        );
 
-        if (!response.ok) {
-            throw new Error("Failed to retrieve birds");
+        if (requestId !== state.birdRequest) {
+            return;
         }
-
-        const result = await response.json();
 
         renderBirds(result.data);
         renderPagination(result.pagination);
 
     } catch (error) {
-        console.error("Failed to load birds:", error);
+        if (requestId !== state.birdRequest) {
+            return;
+        }
+
+        console.error(
+            "Failed to load birds:",
+            error
+        );
     }
 }
 
-// Load the first page when the website opens
-loadBirds();
+
+// ============================================================================
+// SEARCH & FILTERING
+// ============================================================================
+
+function currentSearchMode() {
+    return document.querySelector(
+        'input[name="search-mode"]:checked'
+    ).value;
+}
+
+function resetSearchFields() {
+    $("bird-search").value = "";
+    $("order-select").value = "";
+
+    $("family-select").replaceChildren(
+        new Option("Select a family...", "")
+    );
+
+    $("family-select").disabled = true;
+    $("iucn-select").value = "";
+}
+
+function updateSearchMode() {
+    const mode = currentSearchMode();
+
+    // Show only the relevant search fields.
+    $("text-search-fields").hidden =
+        !["name", "family", "location"].includes(mode);
+
+    $("order-search-fields").hidden =
+        mode !== "order";
+
+    $("iucn-search-fields").hidden =
+        mode !== "iucn";
+
+    // Update search placeholder.
+    const placeholders = {
+        name: "Search bird name...",
+        family: "Search family name...",
+        location: "Search range or locality..."
+    };
+
+    $("bird-search").placeholder =
+        placeholders[mode] || "";
+
+    // Invalidate pending dropdown requests.
+    state.ordersRequest++;
+    state.familiesRequest++;
+
+    resetSearchFields();
+
+    // Load orders when entering order search mode.
+    if (mode === "order") {
+        loadOrders();
+    }
+}
+
+async function loadOrders() {
+    const requestId = ++state.ordersRequest;
+
+    const select = $("order-select");
+
+    select.replaceChildren(
+        new Option("Select an order...", "")
+    );
+
+    select.disabled = true;
+
+    try {
+        const orders = await requestJson(API.orders);
+
+        if (requestId !== state.ordersRequest) {
+            return;
+        }
+
+        orders.forEach(order => {
+            select.add(new Option(order, order));
+        });
+
+        select.disabled = false;
+
+    } catch (error) {
+        if (requestId === state.ordersRequest) {
+            console.error(
+                "Failed to load orders:",
+                error
+            );
+        }
+    }
+}
+
+async function loadFamilies(order) {
+    const requestId = ++state.familiesRequest;
+
+    const select = $("family-select");
+
+    select.replaceChildren(
+        new Option("Select a family...", "")
+    );
+
+    select.disabled = true;
+
+    if (!order) {
+        return;
+    }
+
+    try {
+        const families = await requestJson(
+            API.families(order)
+        );
+
+        if (requestId !== state.familiesRequest) {
+            return;
+        }
+
+        families.forEach(family => {
+            select.add(new Option(family, family));
+        });
+
+        select.disabled = false;
+
+    } catch (error) {
+        if (requestId === state.familiesRequest) {
+            console.error(
+                "Failed to load families:",
+                error
+            );
+        }
+    }
+}
+
+function submitSearch(event) {
+    event.preventDefault();
+
+    const mode = currentSearchMode();
+    const search = $("bird-search").value.trim();
+
+    // Validate searches that require at least 4 characters.
+    if (
+        ["family", "location"].includes(mode) &&
+        search.length < 4
+    ) {
+        alert("Please enter at least 4 characters.");
+        return;
+    }
+
+    const filterKeys = {
+        name: "search",
+        family: "familySearch",
+        location: "location"
+    };
+
+    const key = filterKeys[mode];
+
+    if (key) {
+        loadBirds(1, {
+            [key]: search
+        });
+    }
+}
+
+function initSearch() {
+    // Search mode changes
+    document.querySelectorAll(
+        'input[name="search-mode"]'
+    ).forEach(input => {
+        input.addEventListener(
+            "change",
+            updateSearchMode
+        );
+    });
+
+    // Order changes
+    $("order-select").addEventListener(
+        "change",
+        event => {
+            loadFamilies(event.target.value);
+        }
+    );
+
+    // Family changes
+    $("family-select").addEventListener(
+        "change",
+        event => {
+            const order = $("order-select").value;
+            const family = event.target.value;
+
+            if (order && family) {
+                loadBirds(1, {
+                    order,
+                    family
+                });
+            }
+        }
+    );
+
+    // Conservation status changes
+    $("iucn-select").addEventListener(
+        "change",
+        event => {
+            const iucn = event.target.value;
+
+            if (iucn) {
+                loadBirds(1, { iucn });
+            }
+        }
+    );
+
+    // Search form
+    $("search-form").addEventListener(
+        "submit",
+        submitSearch
+    );
+
+    // Clear custom validation errors.
+    $("bird-search").addEventListener(
+        "input",
+        event => {
+            event.target.setCustomValidity("");
+        }
+    );
+}
+
+
+// ============================================================================
+// LIST MANAGEMENT
+// ============================================================================
+
+const listForm = {
+    get modal() {
+        return $("add-to-list-modal");
+    },
+
+    get error() {
+        return $("create-list-error");
+    },
+
+    get submit() {
+        return $("submit-create-list");
+    }
+};
+
+async function loadListOptions() {
+    const select = $("list-select");
+
+    // Placeholder option
+    const placeholder = new Option(
+        "Select a list...",
+        ""
+    );
+
+    placeholder.disabled = true;
+    placeholder.selected = true;
+
+    select.replaceChildren(placeholder);
+
+    // Retrieve existing lists.
+    const lists = await requestJson(API.lists);
+
+    lists.forEach(list => {
+        select.add(
+            new Option(list.name, list.id)
+        );
+    });
+
+    // Option to create a new list.
+    select.add(
+        new Option("+ Create New List", "new")
+    );
+}
+
+async function openAddToListModal() {
+    if (state.selectedBirdIds.size === 0) {
+        return;
+    }
+
+    $("add-to-list-count").textContent =
+        `${state.selectedBirdIds.size} bird(s) selected`;
+
+    // Reset form.
+    $("create-list-form").reset();
+
+    $("new-list-fields").hidden = true;
+    $("list-name").required = false;
+
+    listForm.error.hidden = true;
+
+    listForm.submit.textContent = "Add Birds";
+    listForm.submit.disabled = true;
+
+    // Open modal immediately.
+    listForm.modal.showModal();
+
+    try {
+        await loadListOptions();
+
+    } catch (error) {
+        displayError(
+            listForm.error,
+            error.message
+        );
+
+    } finally {
+        listForm.submit.disabled = false;
+    }
+}
+
+function onListSelectionChange(event) {
+    const creatingNew =
+        event.target.value === "new";
+
+    $("new-list-fields").hidden = !creatingNew;
+    $("list-name").required = creatingNew;
+
+    listForm.submit.textContent =
+        creatingNew ? "Create List" : "Add Birds";
+}
+
+async function submitListForm(event) {
+    event.preventDefault();
+
+    const selectedList = $("list-select").value;
+
+    const name = $("list-name").value.trim();
+    const description = $("list-description").value.trim();
+
+    listForm.error.hidden = true;
+
+    // Validate list selection.
+    if (!selectedList) {
+        return displayError(
+            listForm.error,
+            "Please select a list."
+        );
+    }
+
+    const creatingNew = selectedList === "new";
+
+    // Validate new list name.
+    if (
+        creatingNew &&
+        (name.length === 0 || [...name].length > 20)
+    ) {
+        return displayError(
+            listForm.error,
+            "List name must be between 1 and 20 characters."
+        );
+    }
+
+    // Validate description.
+    if (
+        creatingNew &&
+        description.length > 500
+    ) {
+        return displayError(
+            listForm.error,
+            "Description cannot exceed 500 characters."
+        );
+    }
+
+    listForm.submit.disabled = true;
+
+    try {
+        const birdIds = [...state.selectedBirdIds];
+
+        if (creatingNew) {
+            // Create a new list containing selected birds.
+            await requestJson(
+                API.lists,
+                jsonOptions("POST", {
+                    name,
+                    description,
+                    birdIds
+                })
+            );
+
+        } else {
+            // Add selected birds to an existing list.
+            await requestJson(
+                API.list(selectedList),
+                jsonOptions("PATCH", {
+                    birdIds
+                })
+            );
+        }
+
+        // Close modal and clear selection.
+        listForm.modal.close();
+
+        clearBirdSelection();
+
+        alert("Birds added successfully!");
+
+    } catch (error) {
+        displayError(
+            listForm.error,
+            error.message
+        );
+
+    } finally {
+        listForm.submit.disabled = false;
+    }
+}
+
+function initListModal() {
+    // Cancel button
+    $("cancel-create-list").addEventListener(
+        "click",
+        () => {
+            listForm.modal.close();
+        }
+    );
+
+    // Existing/new list selection
+    $("list-select").addEventListener(
+        "change",
+        onListSelectionChange
+    );
+
+    // Submit form
+    $("create-list-form").addEventListener(
+        "submit",
+        submitListForm
+    );
+}
+
+
+// ============================================================================
+// APPLICATION INITIALIZATION
+// ============================================================================
+
+function init() {
+    initSelection();
+    initDetailsModal();
+    initSearch();
+    initListModal();
+
+    updateSelectionToolbar();
+
+    // Load the first page.
+    loadBirds();
+}
+
+init();

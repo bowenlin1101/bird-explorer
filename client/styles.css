@@ -1,4 +1,45 @@
-/* General */
+/* ==========================================================================
+   1. THEME & GLOBAL STYLES
+   ========================================================================== */
+
+   :root {
+    /* Colors */
+    --color-primary: #2d5a3d;
+    --color-primary-hover: #407550;
+    --color-primary-light: #80a88a;
+
+    --color-text: #263328;
+    --color-text-muted: #647067;
+
+    --color-background: #f8faf8;
+    --color-surface: #ffffff;
+    --color-border: #e0e7e0;
+    --color-input-border: #ccd5cc;
+
+    --color-secondary: #e8eee9;
+    --color-secondary-hover: #d5e0d7;
+
+    --color-danger: #c0392b;
+    --color-danger-hover: #a93226;
+    --color-error: #b42318;
+
+    /* Spacing */
+    --space-xs: 4px;
+    --space-sm: 8px;
+    --space-md: 12px;
+    --space-lg: 16px;
+    --space-xl: 24px;
+    --space-2xl: 32px;
+
+    /* Borders */
+    --radius-sm: 6px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+
+    /* Shadows */
+    --shadow-modal: 0 15px 50px rgba(0, 0, 0, 0.25);
+}
+
 * {
     box-sizing: border-box;
 }
@@ -6,97 +47,333 @@
 body {
     margin: 0;
     font-family: Arial, sans-serif;
-    background-color: #f8faf8;
-    color: #263328;
+    background: var(--color-background);
+    color: var(--color-text);
 }
 
-/* Navigation */
-header {
-    background-color: #2d5a3d;
-    color: white;
-    padding: 16px 40px;
+[hidden] {
+    display: none !important;
+}
 
+
+/* ==========================================================================
+   2. LAYOUT & NAVIGATION
+   ========================================================================== */
+
+header {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: var(--space-lg);
+
+    padding: 16px 40px;
+
+    background: var(--color-primary);
+    color: white;
 }
 
 header h1 {
-    font-size: 24px;
     margin: 0;
+    font-size: 24px;
 }
 
 header nav {
     display: flex;
-    gap: 24px;
+    flex-wrap: wrap;
+    gap: var(--space-xl);
 }
 
 header nav a {
-    color: white;
-    text-decoration: none;
-    font-weight: 500;
+    display: inline-block;
+
     padding: 8px 12px;
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
+
+    color: white;
+    font-weight: 500;
+    text-decoration: none;
 }
 
 header nav a:hover {
-    background-color: #407550;
+    background: var(--color-primary-hover);
 }
 
-/* Main Content */
 main {
+    width: 100%;
     max-width: 1000px;
+
     margin: 40px auto;
-    padding: 0 24px;
+    padding: 0 var(--space-xl);
 }
 
 main h2 {
+    margin: 0 0 var(--space-xl);
     font-size: 28px;
-    margin-bottom: 24px;
 }
 
-/* Search */
+
+/* ==========================================================================
+   3. SHARED BUTTONS
+   ========================================================================== */
+
+button {
+    padding: 12px 18px;
+
+    border: none;
+    border-radius: var(--radius-sm);
+
+    background: var(--color-primary);
+    color: white;
+
+    font: inherit;
+    font-size: 14px;
+
+    cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+    background: var(--color-primary-hover);
+}
+
+button:disabled {
+    background: #d1d5db;
+    color: #6b7280;
+    cursor: not-allowed;
+}
+
+button:focus-visible,
+a:focus-visible {
+    outline: 2px solid var(--color-primary-light);
+    outline-offset: 2px;
+}
+
+/* Secondary buttons */
+#modal-close,
+#cancel-create-list,
+.edit-comment,
+.comment-edit-actions button:last-child {
+    background: var(--color-secondary);
+    color: var(--color-text);
+}
+
+#modal-close:hover,
+#cancel-create-list:hover,
+.edit-comment:hover,
+.comment-edit-actions button:last-child:hover {
+    background: var(--color-secondary-hover);
+}
+
+/* Destructive actions */
+#delete-list {
+    margin-right: auto;
+    background: var(--color-danger);
+    color: white;
+}
+
+#delete-list:hover:not(:disabled) {
+    background: var(--color-danger-hover);
+}
+
+
+/* ==========================================================================
+   4. SHARED FORM CONTROLS
+   ========================================================================== */
+
+input,
+textarea,
+select {
+    font: inherit;
+}
+
+input:not([type="radio"]):not([type="checkbox"]),
+textarea,
+select {
+    padding: 10px 12px;
+
+    border: 1px solid var(--color-input-border);
+    border-radius: var(--radius-sm);
+
+    background: var(--color-surface);
+    color: var(--color-text);
+}
+
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+    outline: 2px solid var(--color-primary-light);
+    outline-offset: 1px;
+}
+
+input[type="radio"],
+input[type="checkbox"] {
+    accent-color: var(--color-primary);
+    cursor: pointer;
+}
+
+textarea {
+    resize: vertical;
+}
+
+.form-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+}
+
+.form-group label {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+/* Shared form layout */
+#create-list-form,
+#comment-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-lg);
+}
+
+#create-list-form input,
+#create-list-form textarea,
+#create-list-form select,
+#comment-form input,
+#comment-form textarea {
+    width: 100%;
+}
+
+/* Shared error messages */
+#create-list-error,
+#comment-error,
+#rating-error {
+    margin: 0;
+    color: var(--color-error);
+    font-size: 14px;
+}
+
+
+/* ==========================================================================
+   5. SHARED CARDS
+   ========================================================================== */
+
+#bird-list,
+#lists-container {
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+#bird-list li,
+#lists-container li {
+    margin-bottom: var(--space-md);
+    padding: 20px;
+
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+
+    background: var(--color-surface);
+}
+
+#bird-list li:hover,
+#lists-container li:hover {
+    border-color: var(--color-primary-light);
+}
+
+#bird-list h4,
+#lists-container h4 {
+    font-size: 18px;
+}
+
+#bird-list p,
+#lists-container p {
+    margin: 6px 0;
+    color: var(--color-text-muted);
+    font-size: 14px;
+}
+
+#bird-list li button,
+#lists-container li button {
+    margin-top: var(--space-md);
+}
+
+
+/* ==========================================================================
+   6. SHARED MODALS
+   ========================================================================== */
+
+dialog {
+    width: 90%;
+    max-height: 85vh;
+    overflow-y: auto;
+
+    border: none;
+    border-radius: var(--radius-lg);
+
+    background: var(--color-surface);
+    color: var(--color-text);
+
+    box-shadow: var(--shadow-modal);
+}
+
+dialog::backdrop {
+    background: rgba(0, 0, 0, 0.55);
+}
+
+/* Modal sizes */
+#bird-details-modal {
+    max-width: 600px;
+    padding: 0;
+}
+
+#add-to-list-modal {
+    max-width: 480px;
+    padding: 28px;
+}
+
+#list-details-modal {
+    max-width: 650px;
+    padding: 30px;
+}
+
+/* Shared modal footer */
+.modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: var(--space-md);
+
+    margin-top: var(--space-sm);
+}
+
+
+/* ==========================================================================
+   7. BIRD EXPLORER - SEARCH
+   ========================================================================== */
+
 #search-section {
-    margin-bottom: 24px;
+    margin-bottom: var(--space-xl);
 }
 
 #search-form {
     display: flex;
-    align-items: left;
-    gap: 16px;
     flex-direction: column;
+    gap: var(--space-lg);
 }
 
-#bird-search {
-    flex: 1;
-    padding: 12px;
-    border: 1px solid #ccd5cc;
-    border-radius: 6px;
-    font-size: 16px;
-    width: 80%;
-    box-sizing: border-box;
-}
-
-#text-search-fields[hidden],
-#order-search-fields[hidden],
-#iucn-search-fields[hidden] {
-    display: none;
-}
-
-/* Search Inputs */
+/* Search modes */
 #search-modes {
     display: flex;
     flex-wrap: wrap;
     gap: 12px 24px;
 
-    border: none;
     padding: 0;
-    margin-bottom: 20px;
+    margin: 0 0 20px;
+
+    border: none;
 }
 
 #search-modes legend {
+    margin-bottom: var(--space-md);
     font-weight: 600;
-    margin-bottom: 12px;
 }
 
 #search-modes label {
@@ -104,153 +381,117 @@ main h2 {
     align-items: center;
     gap: 6px;
 
-    cursor: pointer;
     font-size: 14px;
+    cursor: pointer;
 }
 
-#search-modes input[type="radio"] {
-    accent-color: #2d5a3d;
+/* Text search */
+#text-search-fields {
+    display: flex;
+    align-items: center;
+    gap: var(--space-md);
 }
 
+#bird-search {
+    flex: 1;
+    min-width: 0;
+    font-size: 16px;
+}
+
+/* Order and family search */
 #order-search-fields {
     display: flex;
-    gap: 16px;
-    margin-bottom: 16px;
+    gap: var(--space-lg);
+    margin-bottom: var(--space-lg);
 }
 
 #order-search-fields .form-group {
     flex: 1;
+    min-width: 0;
 }
 
 #order-search-fields select,
 #iucn-select {
     width: 100%;
-    padding: 10px;
-    border: 1px solid #ccd5cc;
-    border-radius: 6px;
-    background: white;
-    font: inherit;
 }
 
-/* Buttons */
-button {
-    background-color: #2d5a3d;
-    color: white;
-    border: none;
-    border-radius: 6px;
-    padding: 12px 18px;
-    font-size: 14px;
-    cursor: pointer;
-}
+/* Search input visibility is controlled by the hidden attribute. */
 
-button:hover {
-    background-color: #407550;
-}
 
-/* Selection Toolbar */
+/* ==========================================================================
+   8. BIRD EXPLORER - SELECTION
+   ========================================================================== */
+
 #selection-section {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 24px;
+    flex-wrap: wrap;
+    gap: var(--space-lg);
+
+    margin-bottom: var(--space-xl);
 }
 
 #selection-section label {
     display: flex;
     align-items: center;
-    gap: 8px;
-}
-
-/* Bird List */
-#birds-section h3 {
-    font-size: 20px;
-    margin-bottom: 16px;
-}
-
-#bird-list {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-}
-
-#bird-list li {
-    background-color: white;
-    border: 1px solid #e0e7e0;
-    border-radius: 8px;
-    padding: 20px;
-    margin-bottom: 12px;
-    position: relative;
-    padding: 16px 20px;
-}
-
-
-#bird-list li h4 {
-    font-size: 18px;
-    margin: 8px 0;
-}
-
-#bird-list li p {
-    font-size: 14px;
-    color: #647067;
-    margin: 6px 0;
-}
-
-#bird-list li button {
-    margin-top: 12px;
+    gap: var(--space-sm);
 }
 
 #bird-list input[type="checkbox"] {
     width: 18px;
     height: 18px;
-    cursor: pointer;
 }
 
-#bird-list li:hover {
-    border-color: #80a88a;
+
+/* ==========================================================================
+   9. BIRD EXPLORER - RESULTS & PAGINATION
+   ========================================================================== */
+
+#birds-section h3 {
+    margin-bottom: var(--space-lg);
+    font-size: 20px;
 }
 
-/* Bird Details Modal */
-
-#bird-details-modal {
-    width: 90%;
-    max-width: 600px;
-    max-height: 85vh;
-    overflow-y: auto;
-
-    padding: 0;
-    border: none;
-    border-radius: 12px;
-
-    background-color: white;
-    color: #263328;
-
-    box-shadow: 0 15px 50px rgba(0, 0, 0, 0.25);
+#bird-list h4 {
+    margin: 8px 0;
 }
 
-/* Dark overlay behind modal */
-#bird-details-modal::backdrop {
-    background-color: rgba(0, 0, 0, 0.55);
+#pagination {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+
+    margin: 32px 0;
 }
 
-/* Bird name */
+#pagination button {
+    min-width: 40px;
+}
+
+
+/* ==========================================================================
+   10. BIRD DETAILS MODAL
+   ========================================================================== */
+
 #modal-bird-name {
     margin: 0;
     padding: 28px 32px 4px;
 
+    color: var(--color-primary);
     font-size: 26px;
-    color: #2d5a3d;
 }
 
-/* Scientific name */
 #modal-scientific-name {
     margin: 0;
     padding: 0 32px 24px;
 
+    border-bottom: 1px solid var(--color-border);
+
+    color: var(--color-text-muted);
     font-size: 15px;
     font-style: italic;
-    color: #647067;
-
-    border-bottom: 1px solid #e0e7e0;
 }
 
 /* Bird attributes */
@@ -263,27 +504,26 @@ button:hover {
     padding: 28px 32px;
 }
 
-/* Attribute labels */
 #modal-bird-info dt {
+    color: var(--color-text-muted);
     font-size: 14px;
     font-weight: 600;
-    color: #647067;
 }
 
-/* Attribute values */
 #modal-bird-info dd {
     margin: 0;
+
     font-size: 14px;
     line-height: 1.6;
     overflow-wrap: anywhere;
 }
 
-/* eBird link */
+/* External eBird link */
 #modal-ebird-link {
     display: inline-block;
     margin: 0 32px 24px;
 
-    color: #2d5a3d;
+    color: var(--color-primary);
     font-size: 14px;
     font-weight: 600;
     text-decoration: none;
@@ -293,117 +533,42 @@ button:hover {
     text-decoration: underline;
 }
 
-#modal-ebird-link[hidden] {
-    display: none;
-}
-
-/* Footer buttons */
+/* Modal footer */
 #bird-details-modal > div {
     display: flex;
     justify-content: flex-end;
-    gap: 12px;
+    gap: var(--space-md);
 
     padding: 20px 32px;
-    background-color: #f8faf8;
-    border-top: 1px solid #e0e7e0;
-}
 
-/* Add to List button */
-#modal-add-to-list {
-    background-color: #2d5a3d;
-    color: white;
-}
-
-#modal-add-to-list:hover {
-    background-color: #407550;
-}
-
-/* Close button */
-#modal-close {
-    background-color: #e8eee9;
-    color: #263328;
-}
-
-#modal-close:hover {
-    background-color: #d5e0d7;
+    border-top: 1px solid var(--color-border);
+    background: var(--color-background);
 }
 
 
-/* Add to list modal */
-
-#add-to-list-modal {
-    width: 90%;
-    max-width: 480px;
-    max-height: 85vh;
-    overflow-y: auto;
-
-    padding: 28px;
-    border: none;
-    border-radius: 12px;
-
-    background: white;
-    color: #263328;
-
-    box-shadow: 0 15px 50px rgba(0, 0, 0, 0.25);
-}
-
-#add-to-list-modal::backdrop {
-    background: rgba(0, 0, 0, 0.55);
-}
+/* ==========================================================================
+   11. ADD TO LIST MODAL
+   ========================================================================== */
 
 #add-to-list-modal h2 {
-    margin: 0 0 8px;
-    color: #2d5a3d;
+    margin: 0 0 var(--space-sm);
+
+    color: var(--color-primary);
     font-size: 24px;
 }
 
 #add-to-list-count {
-    margin: 0 0 24px;
-    color: #647067;
+    margin: 0 0 var(--space-xl);
+
+    color: var(--color-text-muted);
     font-size: 14px;
 }
 
-/* Form layout */
 #create-list-form {
-    display: flex;
-    flex-direction: column;
     gap: 20px;
 }
 
-.form-group {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-.form-group label {
-    font-size: 14px;
-    font-weight: 600;
-}
-
-/* Inputs */
-#create-list-form input,
-#create-list-form textarea,
-#create-list-form select {
-    width: 100%;
-    padding: 12px;
-
-    border: 1px solid #ccd5cc;
-    border-radius: 6px;
-
-    font: inherit;
-    background-color: white;
-}
-
-#create-list-form input:focus,
-#create-list-form textarea:focus,
-#create-list-form select:focus {
-    outline: 2px solid #80a88a;
-    outline-offset: 1px;
-}
-
 #create-list-form textarea {
-    resize: vertical;
     min-height: 80px;
 }
 
@@ -414,271 +579,27 @@ button:hover {
     gap: 20px;
 }
 
-#new-list-fields[hidden] {
-    display: none;
-}
 
-/* Footer */
-.modal-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 12px;
-    margin-top: 8px;
-}
-
-#cancel-create-list {
-    background-color: #e8eee9;
-    color: #263328;
-}
-
-#cancel-create-list:hover {
-    background-color: #d5e0d7;
-}
-
-/* Errors */
-#create-list-error {
-    color: #b42318;
-    font-size: 14px;
-    margin: 0;
-}
-
-#create-list-error[hidden] {
-    display: none;
-}
-
-/*Pagination*/
-#pagination {
-    display: flex;
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin: 32px 0;
-}
-
-#pagination button {
-    min-width: 40px;
-}
-
-#pagination button:disabled {
-    background-color: #a5b8aa;
-    cursor: default;
-}
-
-/* Saved Lists */
-
-#lists-container {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-}
-
-#lists-container li {
-    background-color: white;
-    border: 1px solid #e0e7e0;
-    border-radius: 8px;
-
-    padding: 20px;
-    margin-bottom: 12px;
-}
-
-#lists-container li:hover {
-    border-color: #80a88a;
-}
+/* ==========================================================================
+   12. BIRD LISTS - LIST CARDS
+   ========================================================================== */
 
 #lists-container h4 {
-    font-size: 18px;
-    margin: 0 0 8px;
-    color: #2d5a3d;
-}
-
-#lists-container p {
-    font-size: 14px;
-    color: #647067;
-    margin: 6px 0;
-}
-
-#lists-container button {
-    margin-top: 12px;
-}
-
-/* List Details Modal */
-#list-details-modal {
-    width: 90%;
-    max-width: 650px;
-    max-height: 85vh;
-    overflow-y: auto;
-
-    border: none;
-    border-radius: 12px;
-    padding: 30px;
-
-    background: white;
-    color: #263328;
-
-    box-shadow: 0 15px 50px rgba(0, 0, 0, 0.25);
-}
-
-#list-details-modal::backdrop {
-    background: rgba(0, 0, 0, 0.55);
-}
-
-#modal-list-name {
-    margin: 0 0 8px;
-    color: #2d5a3d;
-}
-
-#modal-list-description {
-    color: #647067;
-    margin-bottom: 24px;
-}
-
-#modal-list-birds {
-    list-style: none;
-    padding: 0;
-    margin-bottom: 24px;
-}
-
-#modal-list-birds li {
-    padding: 12px;
-    border-bottom: 1px solid #e0e7e0;
-}
-
-#list-details-modal .modal-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 12px;
-    flex-wrap: wrap;
-
-    margin-top: 24px;
-}
-
-/* Editable list name */
-.list-name-editor {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    margin-bottom: 12px;
-}
-
-.list-name-editor label {
-    font-size: 13px;
-    font-weight: 600;
-    color: #647067;
-}
-
-#modal-list-name {
-    width: 100%;
-    box-sizing: border-box;
-
-    padding: 10px 12px;
-    border: 1px solid #ccd5cc;
-    border-radius: 6px;
-
-    color: #2d5a3d;
-    font-size: 22px;
-    font-weight: 600;
-    font-family: inherit;
-}
-
-#modal-list-name:focus {
-    outline: 2px solid #80a88a;
-    outline-offset: 1px;
-}
-
-/*List timestamps*/
-.list-timestamps {
-    margin-bottom: 24px;
-    color: #647067;
-    font-size: 13px;
-}
-
-.list-timestamps p {
-    margin: 4px 0;
-}
-
-/* Ratings Section */
-#ratings-section {
-    padding: 20px 0;
-    margin-bottom: 20px;
-    border-bottom: 1px solid #e0e7e0;
-}
-
-#ratings-section h3 {
-    margin: 0 0 10px;
-    color: #2d5a3d;
-}
-
-#rating-summary {
-    margin: 0 0 16px;
-    color: #647067;
-    font-size: 14px;
-}
-
-#rating-form {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    flex-wrap: wrap;
-}
-
-#rating-form label {
-    font-weight: 600;
-    font-size: 14px;
-}
-
-#rating-select {
-    flex: 1;
-    min-width: 150px;
-    padding: 10px;
-    border: 1px solid #ccd5cc;
-    border-radius: 6px;
-    background: white;
-    font: inherit;
-}
-
-#rating-error {
-    margin-top: 10px;
-    color: #b42318;
-}
-
-#rating-error[hidden] {
-    display: none;
-}
-
-/* Privacy dropdown */
-.list-visibility {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 24px;
-}
-
-.list-visibility label {
-    font-weight: 600;
-    font-size: 14px;
-}
-
-#list-privacy {
-    padding: 8px 12px;
-    border: 1px solid #ccd5cc;
-    border-radius: 6px;
-    background: white;
-    font: inherit;
-}
-
-#privacy-status {
-    font-size: 13px;
-    color: #647067;
+    margin: 0 0 var(--space-sm);
+    color: var(--color-primary);
 }
 
 /* Privacy badges */
 .privacy-badge {
     display: inline-block;
+
     padding: 4px 10px;
+    margin-bottom: var(--space-sm);
+
     border-radius: 20px;
+
     font-size: 12px;
     font-weight: 600;
-    margin-bottom: 8px;
 }
 
 .private-badge {
@@ -691,44 +612,137 @@ button:hover {
     color: #24683b;
 }
 
-/* Delete List Button */
-#delete-list {
-    background-color: #c0392b;
-    color: white;
-    margin-right: auto;
+
+/* ==========================================================================
+   13. LIST DETAILS MODAL
+   ========================================================================== */
+
+/* Editable list name */
+.list-name-editor {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+
+    margin-bottom: var(--space-md);
 }
 
-#delete-list:hover {
-    background-color: #a93226;
+.list-name-editor label {
+    color: var(--color-text-muted);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+#modal-list-name {
+    width: 100%;
+    padding: 10px 12px;
+    margin-bottom: var(--space-sm);
+
+    color: var(--color-primary);
+    font-size: 22px;
+    font-weight: 600;
+}
+
+#modal-list-description {
+    margin-bottom: var(--space-xl);
+    color: var(--color-text-muted);
+}
+
+/* Timestamps */
+.list-timestamps {
+    margin-bottom: var(--space-xl);
+
+    color: var(--color-text-muted);
+    font-size: 13px;
+}
+
+.list-timestamps p {
+    margin: 4px 0;
+}
+
+/* Modal actions */
+#list-details-modal .modal-actions {
+    margin-top: var(--space-xl);
+}
+
+
+/* ==========================================================================
+   14. LIST DETAILS - VISIBILITY
+   ========================================================================== */
+
+.list-visibility {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-md);
+
+    margin-bottom: var(--space-xl);
+}
+
+.list-visibility label {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+#list-privacy {
+    padding: 8px 12px;
+}
+
+#privacy-status {
+    color: var(--color-text-muted);
+    font-size: 13px;
+}
+
+
+/* ==========================================================================
+   15. LIST DETAILS - BIRDS
+   ========================================================================== */
+
+#modal-list-birds {
+    padding: 0;
+    margin-bottom: var(--space-xl);
+    list-style: none;
+}
+
+#modal-list-birds li {
+    padding: var(--space-md);
+    border-bottom: 1px solid var(--color-border);
 }
 
 #modal-list-birds .list-bird {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 16px;
-    padding: 12px;
-    border-bottom: 1px solid #e0e7e0;
+    gap: var(--space-lg);
 }
 
 .list-bird p {
     margin: 4px 0 0;
-    color: #647067;
+
+    color: var(--color-text-muted);
     font-style: italic;
 }
 
+/* Remove / restore button */
 .list-bird .remove-bird {
     flex-shrink: 0;
+
     width: 36px;
     height: 36px;
     padding: 0;
-    border-radius: 6px;
-    background: #e8eee9;
-    color: #2d5a3d;
+
+    border-radius: var(--radius-sm);
+
+    background: var(--color-secondary);
+    color: var(--color-primary);
+
     font-size: 22px;
 }
 
-/* Fade birds marked for removal */
+.list-bird .remove-bird:hover {
+    background: var(--color-secondary-hover);
+}
+
+/* Birds pending removal */
 .list-bird.marked-for-removal {
     background: #f0f0f0;
 }
@@ -739,65 +753,111 @@ button:hover {
 }
 
 .list-bird.marked-for-removal .remove-bird {
-    background: #2d5a3d;
+    background: var(--color-primary);
     color: white;
 }
 
-/* Disabled Save button */
-#save-list:disabled {
-    background: #d1d5db;
-    color: #6b7280;
-    cursor: not-allowed;
-    opacity: 1;
+
+/* ==========================================================================
+   16. LIST DETAILS - RATINGS
+   ========================================================================== */
+
+#ratings-section {
+    padding: 20px 0;
+    margin-bottom: 20px;
+
+    border-bottom: 1px solid var(--color-border);
 }
 
-/* Comments Section */
+#ratings-section h3 {
+    margin: 0 0 10px;
+    color: var(--color-primary);
+}
+
+#rating-summary {
+    margin: 0 0 var(--space-lg);
+
+    color: var(--color-text-muted);
+    font-size: 14px;
+}
+
+/* Rating form */
+#rating-form {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-md);
+}
+
+#rating-form label {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+#rating-select {
+    flex: 1;
+    min-width: 150px;
+}
+
+#rating-error {
+    margin-top: 10px;
+}
+
+
+/* ==========================================================================
+   17. LIST DETAILS - COMMENTS
+   ========================================================================== */
+
 #comments-section {
-    margin-top: 24px;
+    margin-top: var(--space-xl);
     padding-top: 20px;
-    border-top: 1px solid #e0e7e0;
+
+    border-top: 1px solid var(--color-border);
 }
 
 #comments-section h3 {
-    margin: 0 0 16px;
-    color: #2d5a3d;
+    margin: 0 0 var(--space-lg);
+    color: var(--color-primary);
 }
 
 #comments-section h4 {
-    margin: 24px 0 12px;
-    color: #2d5a3d;
+    margin: var(--space-xl) 0 var(--space-md);
+    color: var(--color-primary);
 }
 
 /* Scrollable comments */
 #comments-container {
     max-height: 280px;
     overflow-y: auto;
-    padding-right: 8px;
+    padding-right: var(--space-sm);
 }
 
+/* Individual comments */
 .comment {
     padding: 14px 0;
-    border-bottom: 1px solid #e0e7e0;
+    border-bottom: 1px solid var(--color-border);
 }
 
 .comment-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 12px;
+    gap: var(--space-md);
+
     font-size: 13px;
 }
 
 .comment-author {
-    color: #2d5a3d;
+    color: var(--color-primary);
 }
 
 .comment-header time {
-    color: #647067;
+    color: var(--color-text-muted);
 }
 
 .comment-text {
-    margin: 8px 0 0;
+    margin: var(--space-sm) 0 0;
+
     line-height: 1.5;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
@@ -805,81 +865,47 @@ button:hover {
 
 /* Comment form */
 #comment-form {
-    display: flex;
-    flex-direction: column;
     gap: 14px;
-}
-
-#comment-form input,
-#comment-form textarea {
-    width: 100%;
-    padding: 12px;
-    border: 1px solid #ccd5cc;
-    border-radius: 6px;
-    font: inherit;
-}
-
-#comment-form textarea {
-    resize: vertical;
 }
 
 #post-comment {
     align-self: flex-end;
 }
 
-#comment-error {
-    color: #b42318;
-    margin: 0;
-}
-
-#comment-error[hidden] {
-    display: none;
-}
-
+/* Comment editing */
 .edit-comment {
-    margin-top: 8px;
+    margin-top: var(--space-sm);
     padding: 6px 12px;
-    background: #e8eee9;
-    color: #2d5a3d;
     font-size: 13px;
 }
 
 .comment textarea {
     display: block;
+
     width: 100%;
-    box-sizing: border-box;
     margin-top: 10px;
-    padding: 10px;
-    border: 1px solid #ccd5cc;
-    border-radius: 6px;
-    font: inherit;
-    resize: vertical;
 }
 
 .comment-edit-actions {
     display: flex;
-    gap: 8px;
-    margin-top: 8px;
+    gap: var(--space-sm);
+    margin-top: var(--space-sm);
 }
 
 .comment-edit-actions button {
     padding: 6px 12px;
 }
 
-.comment-edit-actions button:last-child {
-    background: #e8eee9;
-    color: #263328;
-}
 
-.comment-text[hidden],
-.edit-comment[hidden] {
-    display: none;
-}
+/* ==========================================================================
+   18. RESPONSIVE DESIGN
+   ========================================================================== */
 
-/* Responsive Web Design*/
 @media (max-width: 600px) {
-    /*Main Page*/
+
+    /* Header */
     header {
+        flex-wrap: wrap;
         padding: 16px 20px;
     }
 
@@ -887,12 +913,18 @@ button:hover {
         font-size: 20px;
     }
 
-    main {
-        margin: 24px auto;
-        padding: 0 16px;
+    header nav {
+        gap: var(--space-sm);
     }
 
-    #search-form {
+    /* Main content */
+    main {
+        margin: var(--space-xl) auto;
+        padding: 0 var(--space-lg);
+    }
+
+    /* Search */
+    #text-search-fields {
         flex-wrap: wrap;
     }
 
@@ -904,12 +936,12 @@ button:hover {
         flex-direction: column;
     }
 
+    /* Selection toolbar */
     #selection-section {
-        gap: 16px;
-        flex-wrap: wrap;
+        justify-content: flex-start;
     }
 
-    /*Modal*/
+    /* Bird details modal */
     #modal-bird-name {
         padding: 24px 20px 4px;
         font-size: 22px;
@@ -926,7 +958,7 @@ button:hover {
     }
 
     #modal-bird-info dd {
-        margin-bottom: 12px;
+        margin-bottom: var(--space-md);
     }
 
     #modal-ebird-link {
@@ -934,12 +966,36 @@ button:hover {
     }
 
     #bird-details-modal > div {
-        padding: 16px 20px;
         flex-wrap: wrap;
+        padding: 16px 20px;
     }
 
-    /* Add to list modal*/
-    #add-to-list-modal {
+    /* Other modals */
+    #add-to-list-modal,
+    #list-details-modal {
         padding: 20px;
+    }
+
+    /* Rating form */
+    #rating-form {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    #rating-select {
+        flex: auto;
+        min-width: 0;
+    }
+
+    /* List visibility */
+    .list-visibility {
+        align-items: flex-start;
+    }
+
+    /* Comments */
+    .comment-header {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: var(--space-xs);
     }
 }
