@@ -1,1 +1,3 @@
 # Record all AI tools and prompts that you used to create substantial amounts of code.
+ChatGPT: 
+"Can you make this code well-structured and clean?" For all files after all functionality was written
