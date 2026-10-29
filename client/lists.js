@@ -840,6 +840,25 @@ function initListModal() {
         closeListModal
     );
 
+    // Close modal when clicking outside its content.
+    $("list-details-modal").addEventListener("click", event => {
+        const modal = event.currentTarget;
+
+        if (event.target !== modal) return;
+
+        const rect = modal.getBoundingClientRect();
+
+        const outside =
+            event.clientX < rect.left ||
+            event.clientX > rect.right ||
+            event.clientY < rect.top ||
+            event.clientY > rect.bottom;
+
+        if (outside) {
+            closeListModal();
+        }
+    });
+
     // Keep state consistent when the dialog closes via Escape.
     $("list-details-modal").addEventListener(
         "close",
