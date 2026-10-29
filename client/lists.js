@@ -545,10 +545,10 @@ async function postComment(event) {
     }
 
     // Validate comment.
-    if (!text || text.length > 1000) {
+    if (!text || text.length > 500) {
         displayError(
             errorElement,
-            "Comment must be between 1 and 1000 characters."
+            "Comment must be between 1 and 500 characters."
         );
 
         return;
@@ -607,7 +607,7 @@ function editComment(comment, article) {
     const editor = document.createElement("textarea");
 
     editor.value = comment.text;
-    editor.maxLength = 1000;
+    editor.maxLength = 500;
     editor.rows = 3;
 
     // Action buttons
@@ -647,9 +647,9 @@ function editComment(comment, article) {
     saveButton.addEventListener("click", async () => {
         const updatedText = editor.value.trim();
 
-        if (!updatedText || updatedText.length > 1000) {
+        if (!updatedText || updatedText.length > 500) {
             alert(
-                "Comment must be between 1 and 1000 characters."
+                "Comment must be between 1 and 500 characters."
             );
 
             return;

@@ -581,13 +581,11 @@ function submitSearch(event) {
     const mode = currentSearchMode();
     const search = $("bird-search").value.trim();
 
-    // Validate searches that require at least 4 characters.
-    if (
-        ["family", "location"].includes(mode) &&
-        search.length < 4
-    ) {
-        alert("Please enter at least 4 characters.");
-        return;
+    if (["name", "family", "location"].includes(mode)) {
+        if (search.length < 4) {
+            alert("Please enter at least 4 characters.");
+            return;
+        }
     }
 
     const filterKeys = {
@@ -599,9 +597,7 @@ function submitSearch(event) {
     const key = filterKeys[mode];
 
     if (key) {
-        loadBirds(1, {
-            [key]: search
-        });
+        loadBirds(1, { [key]: search });
     }
 }
 
