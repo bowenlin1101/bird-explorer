@@ -32,7 +32,15 @@
     </main>
 
     <dialog id="list-details-modal">
-        <h2 id="modal-list-name"></h2>
+        <div class="list-name-editor">
+            <label for="modal-list-name">List Name</label>
+            <input
+                type="text"
+                id="modal-list-name"
+                maxlength="20"
+                required
+            >
+        </div>
         <p id="modal-list-description"></p>
         <div class="list-timestamps">
             <p>Created At: <time id="modal-list-created"></time></p>

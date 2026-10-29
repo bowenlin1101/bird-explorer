@@ -300,11 +300,37 @@ app.post("/api/lists", (req, res) => {
 app.patch("/api/lists/:id", (req, res) => {
     // Find the existing list
     const listIndex = lists.findIndex(list => list.id === Number(req.params.id));
+    const name = req.body?.name;
 
     if (listIndex === -1) {
         return res.status(404).json({
             error: "List not found"
         });
+    }
+
+    let updatedName = lists[listIndex].name;
+
+    if (name !== undefined) {
+        if (typeof name !== "string" || name.trim().length === 0) {
+            return res.status(400).json({
+                error: "List name cannot be empty"
+            });
+        }
+
+        // Truncate to 20 Unicode characters
+        updatedName = Array.from(name.trim()).slice(0, 20).join("");
+
+        // Check uniqueness, excluding the current list
+        const nameExists = lists.some(list =>
+            list.id !== lists[listIndex].id &&
+            list.name.toLowerCase() === updatedName.toLowerCase()
+        );
+
+        if (nameExists) {
+            return res.status(409).json({
+                error: "A list with this name already exists"
+            });
+        }
     }
 
     // Retrieve bird IDs to add and remove
@@ -347,6 +373,7 @@ app.patch("/api/lists/:id", (req, res) => {
     // Create the updated list
     const updatedList = {
         ...lists[listIndex],
+        name: updatedName,
         birdIds: [...updatedBirdIds],
         modifiedAt: new Date().toISOString()
     };

@@ -552,6 +552,39 @@ button:hover {
     margin-top: 24px;
 }
 
+/* Editable list name */
+.list-name-editor {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.list-name-editor label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #647067;
+}
+
+#modal-list-name {
+    width: 100%;
+    box-sizing: border-box;
+
+    padding: 10px 12px;
+    border: 1px solid #ccd5cc;
+    border-radius: 6px;
+
+    color: #2d5a3d;
+    font-size: 22px;
+    font-weight: 600;
+    font-family: inherit;
+}
+
+#modal-list-name:focus {
+    outline: 2px solid #80a88a;
+    outline-offset: 1px;
+}
+
 /*List timestamps*/
 .list-timestamps {
     margin-bottom: 24px;

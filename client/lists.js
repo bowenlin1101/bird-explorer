@@ -107,6 +107,7 @@ const listModal = document.getElementById("list-details-modal");
 
 let currentListId = null;
 let removedBirdIds = new Set();
+let originalListName = "";
 
 async function showListDetails(id) {
     try {
@@ -126,12 +127,12 @@ async function showListDetails(id) {
 
         currentListId = list.id;
         removedBirdIds.clear()
-
+        
         document.getElementById("save-list").disabled = true;
 
         // Display list information
-        document.getElementById("modal-list-name").textContent =
-            list.name;
+        originalListName = list.name;
+        document.getElementById("modal-list-name").value = list.name;
 
         document.getElementById("modal-list-description").textContent =
             list.description || "No description";
@@ -187,9 +188,7 @@ async function showListDetails(id) {
                     toggleButton.setAttribute("aria-label", `Restore ${bird.English_name}`);
                 }
         
-                // Save button only enabled when changes exist
-                document.getElementById("save-list").disabled =
-                    removedBirdIds.size === 0;
+                updateSaveButton();
             });
         
             li.append(info, toggleButton);
@@ -254,21 +253,49 @@ document.getElementById("delete-list").addEventListener("click", async () => {
     }
 });
 
+function updateSaveButton() {
+    const name = document.getElementById("modal-list-name").value.trim();
+
+    const hasChanges =
+        removedBirdIds.size > 0 ||
+        name !== originalListName;
+
+    document.getElementById("save-list").disabled = !hasChanges;
+}
+
+document.getElementById("modal-list-name").addEventListener(
+    "input",
+    updateSaveButton
+);
+
 document.getElementById("save-list").addEventListener("click", async () => {
-    if (!currentListId || removedBirdIds.size === 0) return;
+    if (currentListId === null) return;
 
-    // Get the names of birds marked for removal
-    const birdNames = [...document.querySelectorAll(
-        "#modal-list-birds .marked-for-removal strong"
-    )].map(element => element.textContent);
+    const name = document.getElementById("modal-list-name").value.trim();
+    const nameChanged = name !== originalListName;
 
-    // Confirm all removals at once
-    const confirmed = confirm(
-        `Are you sure you want to remove the following birds?\n\n` +
-        birdNames.map(name => `• ${name}`).join("\n")
-    );
+    // No changes to save
+    if (removedBirdIds.size === 0 && !nameChanged) return;
 
-    if (!confirmed) return;
+    // Validate the new name
+    if (!name || Array.from(name).length > 20) {
+        alert("List name must be between 1 and 20 characters.");
+        return;
+    }
+
+    // Only confirm when removing birds
+    if (removedBirdIds.size > 0) {
+        const birdNames = [...document.querySelectorAll(
+            "#modal-list-birds .marked-for-removal strong"
+        )].map(element => element.textContent);
+
+        const confirmed = confirm(
+            `Are you sure you want to remove the following birds?\n\n` +
+            birdNames.map(name => `• ${name}`).join("\n")
+        );
+
+        if (!confirmed) return;
+    }
 
     const saveButton = document.getElementById("save-list");
     saveButton.disabled = true;
@@ -282,13 +309,16 @@ document.getElementById("save-list").addEventListener("click", async () => {
                     "Content-Type": "application/json"
                 },
                 body: JSON.stringify({
-                    removeBirdIds: [...removedBirdIds]
+                    removeBirdIds: [...removedBirdIds],
+                    ...(nameChanged && { name })
                 })
             }
         );
 
+        const result = await response.json();
+
         if (!response.ok) {
-            throw new Error(`Failed to save list (HTTP ${response.status})`);
+            throw new Error(result.error || "Failed to save list");
         }
 
         // Refresh the list cards and modal
@@ -297,8 +327,10 @@ document.getElementById("save-list").addEventListener("click", async () => {
 
     } catch (error) {
         console.error("Failed to save list:", error);
-        alert("Failed to save changes. Please try again.");
-        saveButton.disabled = false;
+        alert(error.message);
+
+        // Restore button based on pending changes
+        updateSaveButton();
     }
 });
 
