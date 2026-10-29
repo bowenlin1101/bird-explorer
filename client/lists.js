@@ -13,6 +13,17 @@ function createListCard(list) {
     const description = document.createElement("p");
     description.textContent = list.description || "No description";
 
+    //Visibility Badge
+    const privacyBadge = document.createElement("span");
+
+    privacyBadge.classList.add("privacy-badge");
+
+    privacyBadge.textContent = list.private ? "Private" : "Public";
+
+    privacyBadge.classList.add(
+        list.private ? "private-badge" : "public-badge"
+    );
+
     // Number of birds
     const birdCount = document.createElement("p");
     birdCount.textContent =
@@ -29,6 +40,7 @@ function createListCard(list) {
 
     li.append(
         name,
+        privacyBadge,
         description,
         birdCount,
         viewButton
@@ -109,6 +121,8 @@ async function showListDetails(id) {
         renderRatings(list.ratings);
         document.getElementById("rating-form").reset();
         document.getElementById("rating-error").hidden = true;
+
+        document.getElementById("list-privacy").value = String(list.private);
 
         currentListId = list.id;
         removedBirdIds.clear()
@@ -217,9 +231,7 @@ document.getElementById("delete-list").addEventListener("click", async () => {
     try {
         const response = await fetch(
             `api/lists/${encodeURIComponent(currentListId)}`,
-            {
-                method: "DELETE"
-            }
+            { method: "DELETE" }
         );
 
         if (!response.ok) {
@@ -475,6 +487,62 @@ document.getElementById("rating-form").addEventListener("submit", async (event) 
 
     } finally {
         submitButton.disabled = false;
+    }
+});
+
+document.getElementById("list-privacy").addEventListener("change", async (event) => {
+    if (currentListId === null) return;
+
+    const select = event.target;
+    const status = document.getElementById("privacy-status");
+
+    const isPrivate = select.value === "true";
+    const previousValue = String(!isPrivate);
+
+    select.disabled = true;
+    status.textContent = "Saving...";
+
+    try {
+        const response = await fetch(
+            `api/lists/${encodeURIComponent(currentListId)}/privacy`,
+            {
+                method: "PATCH",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    private: isPrivate
+                })
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error("Failed to update visibility");
+        }
+
+        const updatedList = await response.json();
+
+        // Update the modification timestamp
+        const modifiedAt = document.getElementById("modal-list-modified");
+
+        modifiedAt.dateTime = updatedList.modifiedAt;
+        modifiedAt.textContent =
+            new Date(updatedList.modifiedAt).toLocaleString();
+
+        status.textContent = "Saved!";
+
+        // Refresh list cards to update the privacy badges
+        await loadLists();
+
+    } catch (error) {
+        console.error("Failed to update privacy:", error);
+
+        // Revert the dropdown
+        select.value = previousValue;
+        status.textContent = "Failed to save";
+
+    } finally {
+        select.disabled = false;
     }
 });
 

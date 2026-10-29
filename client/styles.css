@@ -554,6 +554,52 @@ button:hover {
     display: none;
 }
 
+/* Privacy dropdown */
+.list-visibility {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 24px;
+}
+
+.list-visibility label {
+    font-weight: 600;
+    font-size: 14px;
+}
+
+#list-privacy {
+    padding: 8px 12px;
+    border: 1px solid #ccd5cc;
+    border-radius: 6px;
+    background: white;
+    font: inherit;
+}
+
+#privacy-status {
+    font-size: 13px;
+    color: #647067;
+}
+
+/* Privacy badges */
+.privacy-badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    margin-bottom: 8px;
+}
+
+.private-badge {
+    background: #e8eee9;
+    color: #526458;
+}
+
+.public-badge {
+    background: #dff4e5;
+    color: #24683b;
+}
+
 /* Delete List Button */
 #delete-list {
     background-color: #c0392b;

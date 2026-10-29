@@ -259,7 +259,15 @@ app.patch("/api/lists/:id", (req, res) => {
 });
 
 app.delete("/api/lists/:id", (req, res) => {
-    const listIndex = lists.findIndex(list => list.id === Number(req.params.id));
+    const id = Number(req.params.id);
+
+    if (!Number.isSafeInteger(id) || id < 1) {
+        return res.status(400).json({
+            error: "Invalid list ID"
+        });
+    }
+
+    const listIndex = lists.findIndex(list => list.id === id);
 
     if (listIndex === -1) {
         return res.status(404).json({
@@ -267,13 +275,10 @@ app.delete("/api/lists/:id", (req, res) => {
         });
     }
 
-    // Remove the list
-    const updatedLists = lists.filter(list => list.id !== req.params.id);
+    const updatedLists = lists.filter(list => list.id !== id);
 
-    // Save updated lists
     try {
         fs.writeFileSync(listsPath, JSON.stringify(updatedLists, null, 2));
-
         lists = updatedLists;
 
         return res.status(204).end();
@@ -389,6 +394,49 @@ app.post("/api/lists/:id/ratings", (req, res) => {
 
         return res.status(500).json({
             error: "Failed to save rating"
+        });
+    }
+});
+
+app.patch("/api/lists/:id/privacy", (req, res) => {
+    const listIndex = lists.findIndex(
+        list => list.id === Number(req.params.id)
+    );
+
+    if (listIndex === -1) {
+        return res.status(404).json({
+            error: "List not found"
+        });
+    }
+
+    const isPrivate = req.body?.private;
+
+    if (typeof isPrivate !== "boolean") {
+        return res.status(400).json({
+            error: "Private must be a boolean (true or false)"
+        });
+    }
+
+    const updatedList = {
+        ...lists[listIndex],
+        private: isPrivate,
+        modifiedAt: new Date().toISOString()
+    };
+
+    const updatedLists = [...lists];
+    updatedLists[listIndex] = updatedList;
+
+    try {
+        fs.writeFileSync(listsPath, JSON.stringify(updatedLists, null, 2));
+        lists = updatedLists;
+
+        return res.json(updatedList);
+
+    } catch (error) {
+        console.error("Failed to update privacy:", error);
+
+        return res.status(500).json({
+            error: "Failed to update list privacy"
         });
     }
 });
