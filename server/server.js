@@ -85,7 +85,17 @@ app.get("/api/birds", (req, res) => {
             bird.Family.toLowerCase().includes(familySearch) ||
             bird.Family_e.toLowerCase().includes(familySearch);
 
-        return matchesName && matchesOrder && matchesFamily && matchesFamilySearch;
+        const location = String(req.query.location ?? "").trim().toLowerCase();
+        const matchesLocation =
+            !location ||
+            (bird.Range ?? "").toLowerCase().includes(location) ||
+            (bird.Locality ?? "").toLowerCase().includes(location);
+
+        return matchesName &&
+            matchesOrder &&
+            matchesFamily &&
+            matchesFamilySearch &&
+            matchesLocation;
     });
 
     // Calculate pagination

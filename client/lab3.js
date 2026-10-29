@@ -620,6 +620,13 @@ document.getElementById("search-form").addEventListener("submit", (event) => {
         }
 
         loadBirds(1, { familySearch: search });
+    } else if (mode === "location") {
+        if (search.length < 4) {
+            alert("Please enter at least 4 characters.");
+            return;
+        }
+    
+        loadBirds(1, { location: search });
     }
 });
 
