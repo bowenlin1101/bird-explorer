@@ -43,6 +43,7 @@ app.get("/api/birds", (req, res) => {
     const search = String(req.query.search ?? "").trim().toLowerCase();
     const order = String(req.query.order ?? "").trim().toLowerCase();
     const family = String(req.query.family ?? "").trim().toLowerCase();
+    const familySearch = String(req.query.familySearch ?? "").trim().toLowerCase();
     const page = Number(req.query.page ?? 1);
 
     // Validate page number
@@ -79,7 +80,12 @@ app.get("/api/birds", (req, res) => {
             !family ||
             bird.Family.toLowerCase() === family;
 
-        return matchesName && matchesOrder && matchesFamily;
+        const matchesFamilySearch =
+            !familySearch ||
+            bird.Family.toLowerCase().includes(familySearch) ||
+            bird.Family_e.toLowerCase().includes(familySearch);
+
+        return matchesName && matchesOrder && matchesFamily && matchesFamilySearch;
     });
 
     // Calculate pagination

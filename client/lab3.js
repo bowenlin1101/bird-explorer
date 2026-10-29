@@ -605,21 +605,22 @@ document.getElementById("order-select").addEventListener("change", async (event)
 document.getElementById("search-form").addEventListener("submit", (event) => {
     event.preventDefault();
 
-    const input = document.getElementById("bird-search");
-    const search = input.value.trim();
+    const mode = document.querySelector(
+        'input[name="search-mode"]:checked'
+    ).value;
 
-    // Validate search length
-    if (search.length > 100) {
-        input.setCustomValidity("Search cannot exceed 100 characters.");
-        input.reportValidity();
-        return;
+    const search = document.getElementById("bird-search").value.trim();
+
+    if (mode === "name") {
+        loadBirds(1, { search });
+    } else if (mode === "family") {
+        if (search.length < 4) {
+            alert("Please enter at least 4 characters.");
+            return;
+        }
+
+        loadBirds(1, { familySearch: search });
     }
-
-    // Clear any previous validation errors
-    input.setCustomValidity("");
-
-    // Search from the first page
-    loadBirds(1, search);
 });
 
 // Clear validation errors when the input changes
