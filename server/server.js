@@ -225,10 +225,17 @@ app.patch("/api/lists/:id", (req, res) => {
         updatedBirdIds.delete(id);
     }
 
+    if (updatedBirdIds.size > 100) {
+        return res.status(400).json({
+            error: "A list cannot contain more than 100 birds"
+        });
+    }
+
     // Create the updated list
     const updatedList = {
         ...lists[listIndex],
-        birdIds: [...updatedBirdIds]
+        birdIds: [...updatedBirdIds],
+        modifiedAt: new Date().toISOString()
     };
 
     // Update the lists array

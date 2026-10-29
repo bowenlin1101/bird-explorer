@@ -494,6 +494,17 @@ button:hover {
     margin-top: 24px;
 }
 
+/*List timestamps*/
+.list-timestamps {
+    margin-bottom: 24px;
+    color: #647067;
+    font-size: 13px;
+}
+
+.list-timestamps p {
+    margin: 4px 0;
+}
+
 /* Delete List Button */
 #delete-list {
     background-color: #c0392b;

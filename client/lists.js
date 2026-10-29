@@ -131,6 +131,15 @@ async function showListDetails(id) {
         
             const name = document.createElement("strong");
             name.textContent = bird.English_name;
+
+            const createdAt = document.getElementById("modal-list-created");
+            const modifiedAt = document.getElementById("modal-list-modified");
+
+            createdAt.dateTime = list.createdAt;
+            createdAt.textContent = new Date(list.createdAt).toLocaleString();
+
+            modifiedAt.dateTime = list.modifiedAt;
+            modifiedAt.textContent = new Date(list.modifiedAt).toLocaleString();
         
             const scientificName = document.createElement("p");
             scientificName.textContent = bird.Scientific_name;
