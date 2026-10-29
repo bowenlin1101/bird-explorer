@@ -41,6 +41,8 @@ app.get("/api/birds", (req, res) => {
 
     // Read query parameters
     const search = String(req.query.search ?? "").trim().toLowerCase();
+    const order = String(req.query.order ?? "").trim().toLowerCase();
+    const family = String(req.query.family ?? "").trim().toLowerCase();
     const page = Number(req.query.page ?? 1);
 
     // Validate page number
@@ -50,13 +52,35 @@ app.get("/api/birds", (req, res) => {
         });
     }
 
-    // Filter birds if a search query is provided. If not provide whole list
-    const filtered = search
-        ? birdEntries.filter(([id, bird]) =>
-            bird.English_name.toLowerCase().includes(search) ||
-            bird.Scientific_name.toLowerCase().includes(search)
+    // Validate query parameters
+    if (
+        [req.query.search, req.query.order, req.query.family].some(
+            value => value !== undefined && typeof value !== "string"
         )
-        : birdEntries;
+    ) {
+        return res.status(400).json({
+            error: "Search, order, and family must be strings"
+        });
+    }
+
+    // Filter birds based on provided parameters
+    const filtered = birdEntries.filter(([id, bird]) => {
+
+        const matchesName =
+            !search ||
+            bird.English_name.toLowerCase().includes(search) ||
+            bird.Scientific_name.toLowerCase().includes(search);
+
+        const matchesOrder =
+            !order ||
+            bird.Order.toLowerCase() === order;
+
+        const matchesFamily =
+            !family ||
+            bird.Family.toLowerCase() === family;
+
+        return matchesName && matchesOrder && matchesFamily;
+    });
 
     // Calculate pagination
     const total = filtered.length;

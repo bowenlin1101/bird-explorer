@@ -532,6 +532,15 @@ searchModeInputs.forEach(radio => {
     });
 });
 
+document.getElementById("family-select").addEventListener("change", (event) => {
+    const family = event.target.value;
+    const order = document.getElementById("order-select").value;
+
+    if (!order || !family) return;
+
+    loadBirds(1, { order, family });
+});
+
 async function loadOrders() {
     const select = document.getElementById("order-select");
 
@@ -621,25 +630,27 @@ document.getElementById("bird-search").addEventListener("input", (event) => {
 
 let currentPage = 1;
 let currentSearch = "";
+let currentFilters = {};
 
-async function loadBirds(page = 1, search = currentSearch) {
+async function loadBirds(page = 1, filters = currentFilters) {
+    currentPage = page;
+    currentFilters = filters;
+
+    const params = new URLSearchParams({
+        page,
+        ...filters
+    });
+
+    console.log("Requesting:", `api/birds?${params}`);
+
     try {
-        const params = new URLSearchParams({
-            page,
-            search
-        });
-
         const response = await fetch(`api/birds?${params}`);
 
         if (!response.ok) {
-            throw new Error(`HTTP error: ${response.status}`);
+            throw new Error("Failed to retrieve birds");
         }
 
         const result = await response.json();
-
-        // Save current state
-        currentPage = page;
-        currentSearch = search;
 
         renderBirds(result.data);
         renderPagination(result.pagination);
