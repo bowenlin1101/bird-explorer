@@ -102,6 +102,43 @@ app.get("/api/birds/:id", (req, res) => {
     });
 });
 
+app.get("/api/orders", (req, res) => {
+    const orders = [...new Set(
+        Object.values(birds).map(bird => bird.Order)
+    )].sort();
+
+    res.json(orders);
+});
+
+app.get("/api/orders/:order/families", (req, res) => {
+    const order = req.params.order.toLowerCase();
+    const language = Number(req.query.language ?? 0);
+
+    if (language !== 0 && language !== 1) {
+        return res.status(400).json({
+            error: "Language must be 0 (Latin) or 1 (English)"
+        });
+    }
+
+    const matchingBirds = Object.values(birds).filter(
+        bird => bird.Order.toLowerCase() === order
+    );
+
+    if (matchingBirds.length === 0) {
+        return res.status(404).json({
+            error: "Order not found"
+        });
+    }
+
+    const field = language === 0 ? "Family" : "Family_e";
+
+    const families = [...new Set(
+        matchingBirds.map(bird => bird[field])
+    )].sort();
+
+    res.json(families);
+});
+
 app.get("/api/lists", (req, res) => {
     res.json(lists);
 });

@@ -493,7 +493,7 @@ const orderFields = document.getElementById("order-search-fields");
 const iucnFields = document.getElementById("iucn-search-fields");
 
 searchModeInputs.forEach(radio => {
-    radio.addEventListener("change", () => {
+    radio.addEventListener("change", async () => {
         const mode = document.querySelector(
             'input[name="search-mode"]:checked'
         ).value;
@@ -515,12 +515,29 @@ searchModeInputs.forEach(radio => {
         // Reset inactive search fields
         searchInput.value = "";
         document.getElementById("order-select").value = "";
-        document.getElementById("family-select").value = "";
+
+        const familySelect = document.getElementById("family-select");
+
+        familySelect.replaceChildren(
+            new Option("Select a family...", "")
+        );
+
+        familySelect.disabled = true;
         document.getElementById("iucn-select").value = "";
+
+        // Fetch orders when this search mode is selected
+        if (mode === "order") {
+            await loadOrders();
+        }
     });
 });
 
 async function loadOrders() {
+    const select = document.getElementById("order-select");
+
+    select.replaceChildren(new Option("Select an order...", ""));
+    select.disabled = true;
+
     try {
         const response = await fetch("api/orders");
 
@@ -530,16 +547,51 @@ async function loadOrders() {
 
         const orders = await response.json();
 
-        const select = document.getElementById("order-select");
-
         for (const order of orders) {
             select.add(new Option(order, order));
         }
 
     } catch (error) {
         console.error("Failed to load orders:", error);
+    } finally {
+        select.disabled = false;
     }
 }
+
+document.getElementById("order-select").addEventListener("change", async (event) => {
+    const order = event.target.value;
+    const familySelect = document.getElementById("family-select");
+
+    // Clear previously loaded families
+    familySelect.replaceChildren(
+        new Option("Select a family...", "")
+    );
+
+    familySelect.disabled = true;
+
+    if (!order) return;
+
+    try {
+        const response = await fetch(
+            `api/orders/${encodeURIComponent(order)}/families?language=0`
+        );
+
+        if (!response.ok) {
+            throw new Error("Failed to retrieve families");
+        }
+
+        const families = await response.json();
+
+        for (const family of families) {
+            familySelect.add(new Option(family, family));
+        }
+
+        familySelect.disabled = false;
+
+    } catch (error) {
+        console.error("Failed to load families:", error);
+    }
+});
 
 document.getElementById("search-form").addEventListener("submit", (event) => {
     event.preventDefault();
