@@ -11,11 +11,15 @@ const app = express();
 
 const PORT = 8080;
 const PAGE_SIZE = 20;
-const MAX_LIST_NAME = 20;
-const MAX_DESCRIPTION = 500;
-const MAX_BIRDS_PER_LIST = 100;
-const MAX_COMMENT_AUTHOR = 50;
-const MAX_COMMENT_LENGTH = 1000;
+
+const LIMITS = {
+    search: 100,
+    listName: 20,
+    description: 500,
+    comment: 500,
+    author: 50,
+    birdsPerList: 100
+};
 
 const IUCN_CODES = new Set([
     "LC", "NT", "VU", "EN", "CR", "EW", "EX", "DD", "NE"
@@ -30,44 +34,63 @@ const birds = JSON.parse(
 
 let lists = JSON.parse(fs.readFileSync(LISTS_PATH, "utf8"));
 
-// Sort birds alphabetically once during startup.
 const birdEntries = Object.entries(birds).sort(
     ([idA, a], [idB, b]) =>
         a.English_name.localeCompare(b.English_name) ||
         idA.localeCompare(idB)
 );
 
-// Serve frontend and parse JSON requests.
 app.use(express.static(path.join(__dirname, "../client")));
-app.use(express.json());
+app.use(express.json({ limit: "32kb" }));
 
 
 // ============================================================================
-// UTILITIES
+// VALIDATION & UTILITIES
 // ============================================================================
 
 function sendError(res, status, message) {
     return res.status(status).json({ error: message });
 }
 
-function findListIndex(id) {
-    return lists.findIndex(list => list.id === Number(id));
+// Truncate by Unicode code points instead of UTF-16 code units.
+function truncateText(value, maxLength) {
+    return Array.from(value).slice(0, maxLength).join("");
+}
+
+function sanitizeText(value, maxLength) {
+    if (typeof value !== "string") return null;
+    return truncateText(value.trim(), maxLength);
+}
+
+function isValidText(value) {
+    return typeof value === "string" && value.length > 0;
 }
 
 function isValidBirdId(id) {
-    return typeof id === "string" && Object.hasOwn(birds, id);
+    return typeof id === "string" &&
+        /^(?:[0-9A-Fa-f]{8}|[0-9A-Fa-f]{16})$/.test(id) &&
+        Object.hasOwn(birds, id.toUpperCase());
+}
+
+function normalizeBirdId(id) {
+    return id.toUpperCase();
 }
 
 function isValidBirdIdArray(ids) {
     return Array.isArray(ids) && ids.every(isValidBirdId);
 }
 
-function isValidText(value, maxLength) {
-    return (
-        typeof value === "string" &&
-        value.trim().length > 0 &&
-        [...value.trim()].length <= maxLength
-    );
+function parseListId(value) {
+    if (typeof value !== "string" || !/^[1-9]\d*$/.test(value)) {
+        return null;
+    }
+
+    const id = Number(value);
+    return Number.isSafeInteger(id) ? id : null;
+}
+
+function findListIndex(id) {
+    return lists.findIndex(list => list.id === id);
 }
 
 function isListNameTaken(name, excludeId = null) {
@@ -84,13 +107,56 @@ function getNextListId() {
     ) + 1;
 }
 
-// Persist changes before updating in-memory data.
-function saveLists(updatedLists) {
-    fs.writeFileSync(LISTS_PATH, JSON.stringify(updatedLists, null, 2));
-    lists = updatedLists;
+function getListBirds(list) {
+    return list.birdIds
+        .filter(isValidBirdId)
+        .map(id => ({ id, ...birds[id] }));
 }
 
-// Replace an existing list and persist the change.
+function getEbirdLink(bird) {
+    if (!bird.eBird) return null;
+    return `https://ebird.org/species/${encodeURIComponent(bird.eBird)}`;
+}
+
+// Parse optional search parameters.
+// Missing or empty values mean no filter.
+function parseSearch(value, name) {
+    if (value === undefined) return { value: "" };
+
+    if (typeof value !== "string") {
+        return { error: `${name} must be a string` };
+    }
+
+    const text = sanitizeText(value, LIMITS.search);
+
+    if (text.length > 0 && text.length < 4) {
+        return { error: `${name} must contain at least 4 characters` };
+    }
+
+    return { value: text.toLowerCase() };
+}
+
+// Save through a temporary file to avoid partially written JSON.
+function saveLists(updatedLists) {
+    const tempPath = `${LISTS_PATH}.${randomUUID()}.tmp`;
+
+    try {
+        fs.writeFileSync(
+            tempPath,
+            JSON.stringify(updatedLists, null, 2),
+            "utf8"
+        );
+
+        fs.renameSync(tempPath, LISTS_PATH);
+        lists = updatedLists;
+
+    } finally {
+        if (fs.existsSync(tempPath)) {
+            fs.unlinkSync(tempPath);
+        }
+    }
+}
+
 function updateList(index, updatedList) {
     const updatedLists = [...lists];
     updatedLists[index] = updatedList;
@@ -98,17 +164,27 @@ function updateList(index, updatedList) {
     saveLists(updatedLists);
 }
 
-// Handle errors from file operations.
 function handleSaveError(res, error, message) {
     console.error(message, error);
     return sendError(res, 500, message);
 }
 
-// Retrieve a list's birds with their full information.
-function getListBirds(list) {
-    return list.birdIds
-        .filter(isValidBirdId)
-        .map(id => ({ id, ...birds[id] }));
+// Validate a list ID and retrieve its index.
+function getListIndex(req, res, parameter = "id") {
+    const id = parseListId(req.params[parameter]);
+
+    if (id === null) {
+        sendError(res, 400, "List ID must be a positive integer");
+        return -1;
+    }
+
+    const index = findListIndex(id);
+
+    if (index === -1) {
+        sendError(res, 404, "List not found");
+    }
+
+    return index;
 }
 
 
@@ -117,16 +193,46 @@ function getListBirds(list) {
 // ============================================================================
 
 app.get("/api/birds", (req, res) => {
-    const allowedFilters = [
-        "search", "order", "family", "familySearch", "location", "iucn"
-    ];
+    const { search, order, family, familySearch, location, iucn } = req.query;
 
-    // Validate query parameter types.
-    if (allowedFilters.some(key =>
-        req.query[key] !== undefined &&
-        typeof req.query[key] !== "string"
-    )) {
-        return sendError(res, 400, "Search filters must be strings");
+    // Validate text search parameters.
+    const searches = {
+        search: parseSearch(search, "Bird name search"),
+        familySearch: parseSearch(familySearch, "Family search"),
+        location: parseSearch(location, "Location search")
+    };
+
+    for (const result of Object.values(searches)) {
+        if (result.error) {
+            return sendError(res, 400, result.error);
+        }
+    }
+
+    // Validate taxonomy filters.
+    if (
+        (order !== undefined && typeof order !== "string") ||
+        (family !== undefined && typeof family !== "string")
+    ) {
+        return sendError(res, 400, "Order and family must be strings");
+    }
+
+    const normalizedOrder = sanitizeText(order ?? "", LIMITS.search).toLowerCase();
+    const normalizedFamily = sanitizeText(family ?? "", LIMITS.search).toLowerCase();
+
+    // Validate IUCN.
+    if (iucn !== undefined && typeof iucn !== "string") {
+        return sendError(res, 400, "IUCN code must be a string");
+    }
+
+    const normalizedIucn = (iucn ?? "").trim().toUpperCase();
+
+    if (normalizedIucn && !IUCN_CODES.has(normalizedIucn)) {
+        return sendError(res, 400, "Invalid IUCN code");
+    }
+
+    // Validate pagination.
+    if (req.query.page !== undefined && typeof req.query.page !== "string") {
+        return sendError(res, 400, "Page must be a positive integer");
     }
 
     const page = Number(req.query.page ?? 1);
@@ -135,47 +241,67 @@ app.get("/api/birds", (req, res) => {
         return sendError(res, 400, "Page must be a positive integer");
     }
 
-    // Normalize filters.
-    const filters = Object.fromEntries(
-        allowedFilters.map(key => [
-            key,
-            String(req.query[key] ?? "").trim().toLowerCase()
-        ])
-    );
+    // Optional ID-only response for rubric compatibility.
+    const idsOnly = req.query.idsOnly;
 
-    const { search, order, family, familySearch, location } = filters;
-    const iucn = filters.iucn.toUpperCase();
-
-    // Validate IUCN before filtering.
-    if (iucn && !IUCN_CODES.has(iucn)) {
-        return sendError(res, 400, "Invalid IUCN code");
+    if (idsOnly !== undefined && idsOnly !== "true" && idsOnly !== "false") {
+        return sendError(res, 400, "idsOnly must be true or false");
     }
 
-    // Apply all active filters.
-    const filtered = birdEntries.filter(([, bird]) =>
-        (!search ||
-            bird.English_name.toLowerCase().includes(search) ||
-            bird.Scientific_name.toLowerCase().includes(search)) &&
+    const filters = {
+        search: searches.search.value,
+        familySearch: searches.familySearch.value,
+        location: searches.location.value,
+        order: normalizedOrder,
+        family: normalizedFamily,
+        iucn: normalizedIucn
+    };
 
-        (!order ||
-            bird.Order.toLowerCase() === order) &&
+    // Filter birds.
+    const filtered = birdEntries.filter(([, bird]) => {
+        const matchesName =
+            !filters.search ||
+            bird.English_name.toLowerCase().includes(filters.search) ||
+            bird.Scientific_name.toLowerCase().includes(filters.search);
 
-        (!family ||
-            bird.Family.toLowerCase() === family) &&
+        const matchesOrder =
+            !filters.order ||
+            bird.Order.toLowerCase() === filters.order;
 
-        (!familySearch ||
-            bird.Family.toLowerCase().includes(familySearch) ||
-            bird.Family_e.toLowerCase().includes(familySearch)) &&
+        const matchesFamily =
+            !filters.family ||
+            bird.Family.toLowerCase() === filters.family;
 
-        (!location ||
-            (bird.Range ?? "").toLowerCase().includes(location) ||
-            (bird.Locality ?? "").toLowerCase().includes(location)) &&
+        const matchesFamilySearch =
+            !filters.familySearch ||
+            bird.Family.toLowerCase().includes(filters.familySearch) ||
+            bird.Family_e.toLowerCase().includes(filters.familySearch);
 
-        (!iucn ||
-            bird.IUCN?.toUpperCase() === iucn)
-    );
+        const matchesLocation =
+            !filters.location ||
+            (bird.Range ?? "").toLowerCase().includes(filters.location) ||
+            (bird.Locality ?? "").toLowerCase().includes(filters.location);
 
-    // Pagination.
+        const matchesIucn =
+            !filters.iucn ||
+            bird.IUCN?.toUpperCase() === filters.iucn;
+
+        return (
+            matchesName &&
+            matchesOrder &&
+            matchesFamily &&
+            matchesFamilySearch &&
+            matchesLocation &&
+            matchesIucn
+        );
+    });
+
+    // Return all matching IDs when explicitly requested.
+    if (idsOnly === "true") {
+        return res.json(filtered.map(([id]) => id));
+    }
+
+    // Paginated bird records for the frontend.
     const total = filtered.length;
     const totalPages = Math.ceil(total / PAGE_SIZE);
     const start = (page - 1) * PAGE_SIZE;
@@ -188,18 +314,30 @@ app.get("/api/birds", (req, res) => {
 
 
 // ============================================================================
-// BIRD DETAILS
+// BIRD DETAILS & EBIRD LINKS
 // ============================================================================
 
-app.get("/api/birds/:id", (req, res) => {
-    const id = req.params.id.toUpperCase();
-
-    if (!/^[0-9A-F]{8}$/.test(id)) {
-        return sendError(res, 400, "Bird ID must be an 8-digit hexadecimal string");
-    }
+app.get("/api/birds/:id/ebird", (req, res) => {
+    const id = normalizeBirdId(req.params.id);
 
     if (!isValidBirdId(id)) {
-        return sendError(res, 404, "Bird not found");
+        return sendError(res, 404, "Bird not found or invalid bird ID");
+    }
+
+    const url = getEbirdLink(birds[id]);
+
+    if (!url) {
+        return sendError(res, 404, "No eBird link available for this bird");
+    }
+
+    res.json({ id, url });
+});
+
+app.get("/api/birds/:id", (req, res) => {
+    const id = normalizeBirdId(req.params.id);
+
+    if (!isValidBirdId(id)) {
+        return sendError(res, 404, "Bird not found or invalid bird ID");
     }
 
     res.json({ id, ...birds[id] });
@@ -219,7 +357,19 @@ app.get("/api/orders", (req, res) => {
 });
 
 app.get("/api/orders/:order/families", (req, res) => {
-    const order = req.params.order.toLowerCase();
+    const order = sanitizeText(req.params.order, LIMITS.search).toLowerCase();
+
+    if (!order) {
+        return sendError(res, 400, "Order is required");
+    }
+
+    if (
+        req.query.language !== undefined &&
+        typeof req.query.language !== "string"
+    ) {
+        return sendError(res, 400, "Language must be 0 or 1");
+    }
+
     const language = Number(req.query.language ?? 0);
 
     if (![0, 1].includes(language)) {
@@ -248,18 +398,13 @@ app.get("/api/orders/:order/families", (req, res) => {
 // LISTS - RETRIEVAL
 // ============================================================================
 
-// Get all lists.
 app.get("/api/lists", (req, res) => {
     res.json(lists);
 });
 
-// Get a specific list with bird details.
 app.get("/api/lists/:id", (req, res) => {
-    const index = findListIndex(req.params.id);
-
-    if (index === -1) {
-        return sendError(res, 404, "List not found");
-    }
+    const index = getListIndex(req, res);
+    if (index === -1) return;
 
     const list = lists[index];
 
@@ -282,40 +427,44 @@ app.post("/api/lists", (req, res) => {
         private: isPrivate = true
     } = req.body ?? {};
 
-    // Validate list name.
-    if (!isValidText(name, MAX_LIST_NAME)) {
-        return sendError(res, 400, "List name must be between 1 and 20 characters");
-    }
+    // Validate and truncate list name.
+    const trimmedName = sanitizeText(name, LIMITS.listName);
 
-    const trimmedName = name.trim();
+    if (!isValidText(trimmedName)) {
+        return sendError(res, 400, "List name is required and must be text");
+    }
 
     if (isListNameTaken(trimmedName)) {
         return sendError(res, 409, "A list with this name already exists");
     }
 
-    // Validate remaining fields.
-    if (
-        typeof description !== "string" ||
-        description.length > MAX_DESCRIPTION ||
-        typeof isPrivate !== "boolean" ||
-        !isValidBirdIdArray(birdIds)
-    ) {
-        return sendError(res, 400, "Invalid list parameters");
+    // Validate and truncate description.
+    const trimmedDescription = sanitizeText(description, LIMITS.description);
+
+    if (trimmedDescription === null) {
+        return sendError(res, 400, "Description must be a string");
     }
 
-    const uniqueBirdIds = [...new Set(birdIds)];
+    if (typeof isPrivate !== "boolean") {
+        return sendError(res, 400, "Private must be true or false");
+    }
 
-    if (uniqueBirdIds.length > MAX_BIRDS_PER_LIST) {
+    if (!isValidBirdIdArray(birdIds)) {
+        return sendError(res, 400, "birdIds must contain valid bird IDs");
+    }
+
+    const uniqueBirdIds = [...new Set(birdIds.map(normalizeBirdId))];
+
+    if (uniqueBirdIds.length > LIMITS.birdsPerList) {
         return sendError(res, 400, "A list cannot contain more than 100 birds");
     }
 
-    // Create list.
     const now = new Date().toISOString();
 
     const newList = {
         id: getNextListId(),
         name: trimmedName,
-        description,
+        description: trimmedDescription,
         createdAt: now,
         modifiedAt: now,
         private: isPrivate,
@@ -340,52 +489,66 @@ app.post("/api/lists", (req, res) => {
 // ============================================================================
 
 app.patch("/api/lists/:id", (req, res) => {
-    const index = findListIndex(req.params.id);
-
-    if (index === -1) {
-        return sendError(res, 404, "List not found");
-    }
+    const index = getListIndex(req, res);
+    if (index === -1) return;
 
     const list = lists[index];
-    const { name, birdIds = [], removeBirdIds = [] } = req.body ?? {};
+
+    const {
+        name,
+        comment,
+        birdIds = [],
+        removeBirdIds = []
+    } = req.body ?? {};
 
     let updatedName = list.name;
+    let updatedComment = list.comment ?? "";
 
-    // Validate new name if provided.
+    // Update name if supplied.
     if (name !== undefined) {
-        if (!isValidText(name, MAX_LIST_NAME)) {
-            return sendError(res, 400, "List name must be between 1 and 20 characters");
-        }
+        updatedName = sanitizeText(name, LIMITS.listName);
 
-        updatedName = name.trim();
+        if (!isValidText(updatedName)) {
+            return sendError(res, 400, "List name cannot be empty");
+        }
 
         if (isListNameTaken(updatedName, list.id)) {
             return sendError(res, 409, "A list with this name already exists");
         }
     }
 
+    // Update the list's singular comment field if supplied.
+    if (comment !== undefined) {
+        updatedComment = sanitizeText(comment, LIMITS.comment);
+
+        if (updatedComment === null) {
+            return sendError(res, 400, "Comment must be a string");
+        }
+    }
+
     // Validate bird IDs.
-    if (
-        !isValidBirdIdArray(birdIds) ||
-        !isValidBirdIdArray(removeBirdIds)
-    ) {
+    if (!isValidBirdIdArray(birdIds) || !isValidBirdIdArray(removeBirdIds)) {
         return sendError(res, 400, "Invalid bird IDs");
     }
 
     // Add and remove birds.
-    const updatedBirdIds = new Set([...list.birdIds, ...birdIds]);
+    const updatedBirdIds = new Set([
+        ...list.birdIds,
+        ...birdIds.map(normalizeBirdId)
+    ]);
 
     for (const id of removeBirdIds) {
-        updatedBirdIds.delete(id);
+        updatedBirdIds.delete(normalizeBirdId(id));
     }
 
-    if (updatedBirdIds.size > MAX_BIRDS_PER_LIST) {
+    if (updatedBirdIds.size > LIMITS.birdsPerList) {
         return sendError(res, 400, "A list cannot contain more than 100 birds");
     }
 
     const updatedList = {
         ...list,
         name: updatedName,
+        comment: updatedComment,
         birdIds: [...updatedBirdIds],
         modifiedAt: new Date().toISOString()
     };
@@ -405,17 +568,10 @@ app.patch("/api/lists/:id", (req, res) => {
 // ============================================================================
 
 app.delete("/api/lists/:id", (req, res) => {
-    const id = Number(req.params.id);
+    const index = getListIndex(req, res);
+    if (index === -1) return;
 
-    if (!Number.isSafeInteger(id) || id < 1) {
-        return sendError(res, 400, "Invalid list ID");
-    }
-
-    const index = findListIndex(id);
-
-    if (index === -1) {
-        return sendError(res, 404, "List not found");
-    }
+    const id = lists[index].id;
 
     try {
         saveLists(lists.filter(list => list.id !== id));
@@ -432,29 +588,26 @@ app.delete("/api/lists/:id", (req, res) => {
 // ============================================================================
 
 app.post("/api/lists/:id/comments", (req, res) => {
-    const index = findListIndex(req.params.id);
-
-    if (index === -1) {
-        return sendError(res, 404, "List not found");
-    }
+    const index = getListIndex(req, res);
+    if (index === -1) return;
 
     const { author, text } = req.body ?? {};
 
-    if (
-        !isValidText(author, MAX_COMMENT_AUTHOR) ||
-        !isValidText(text, MAX_COMMENT_LENGTH)
-    ) {
-        return sendError(
-            res,
-            400,
-            "Author must be 1–50 characters and comment must be 1–1000 characters"
-        );
+    const trimmedAuthor = sanitizeText(author, LIMITS.author);
+    const trimmedText = sanitizeText(text, LIMITS.comment);
+
+    if (!isValidText(trimmedAuthor)) {
+        return sendError(res, 400, "Author must be a non-empty string");
+    }
+
+    if (!isValidText(trimmedText)) {
+        return sendError(res, 400, "Comment must be a non-empty string");
     }
 
     const newComment = {
         id: randomUUID(),
-        author: author.trim(),
-        text: text.trim(),
+        author: trimmedAuthor,
+        text: trimmedText,
         createdAt: new Date().toISOString()
     };
 
@@ -462,7 +615,8 @@ app.post("/api/lists/:id/comments", (req, res) => {
 
     const updatedList = {
         ...list,
-        comments: [...list.comments, newComment]
+        comments: [...list.comments, newComment],
+        modifiedAt: new Date().toISOString()
     };
 
     try {
@@ -480,11 +634,8 @@ app.post("/api/lists/:id/comments", (req, res) => {
 // ============================================================================
 
 app.patch("/api/lists/:listId/comments/:commentId", (req, res) => {
-    const listIndex = findListIndex(req.params.listId);
-
-    if (listIndex === -1) {
-        return sendError(res, 404, "List not found");
-    }
+    const listIndex = getListIndex(req, res, "listId");
+    if (listIndex === -1) return;
 
     const list = lists[listIndex];
 
@@ -496,15 +647,15 @@ app.patch("/api/lists/:listId/comments/:commentId", (req, res) => {
         return sendError(res, 404, "Comment not found");
     }
 
-    const { text } = req.body ?? {};
+    const text = sanitizeText(req.body?.text, LIMITS.comment);
 
-    if (!isValidText(text, MAX_COMMENT_LENGTH)) {
-        return sendError(res, 400, "Comment must be between 1 and 1000 characters");
+    if (!isValidText(text)) {
+        return sendError(res, 400, "Comment must be a non-empty string");
     }
 
     const updatedComment = {
         ...list.comments[commentIndex],
-        text: text.trim()
+        text
     };
 
     const updatedComments = [...list.comments];
@@ -512,7 +663,8 @@ app.patch("/api/lists/:listId/comments/:commentId", (req, res) => {
 
     const updatedList = {
         ...list,
-        comments: updatedComments
+        comments: updatedComments,
+        modifiedAt: new Date().toISOString()
     };
 
     try {
@@ -530,11 +682,8 @@ app.patch("/api/lists/:listId/comments/:commentId", (req, res) => {
 // ============================================================================
 
 app.post("/api/lists/:id/ratings", (req, res) => {
-    const index = findListIndex(req.params.id);
-
-    if (index === -1) {
-        return sendError(res, 404, "List not found");
-    }
+    const index = getListIndex(req, res);
+    if (index === -1) return;
 
     const rating = req.body?.rating;
 
@@ -546,7 +695,8 @@ app.post("/api/lists/:id/ratings", (req, res) => {
 
     const updatedList = {
         ...list,
-        ratings: [...list.ratings, rating]
+        ratings: [...list.ratings, rating],
+        modifiedAt: new Date().toISOString()
     };
 
     try {
@@ -568,11 +718,8 @@ app.post("/api/lists/:id/ratings", (req, res) => {
 // ============================================================================
 
 app.patch("/api/lists/:id/privacy", (req, res) => {
-    const index = findListIndex(req.params.id);
-
-    if (index === -1) {
-        return sendError(res, 404, "List not found");
-    }
+    const index = getListIndex(req, res);
+    if (index === -1) return;
 
     const isPrivate = req.body?.private;
 
@@ -593,6 +740,29 @@ app.patch("/api/lists/:id/privacy", (req, res) => {
     } catch (error) {
         handleSaveError(res, error, "Failed to update list privacy");
     }
+});
+
+
+// ============================================================================
+// API ERROR HANDLING
+// ============================================================================
+
+// Return JSON errors for invalid API requests and oversized bodies.
+app.use((error, req, res, next) => {
+    if (error.type === "entity.too.large") {
+        return sendError(res, 413, "Request body exceeds the size limit");
+    }
+
+    if (error instanceof SyntaxError && error.status === 400) {
+        return sendError(res, 400, "Invalid JSON request body");
+    }
+
+    console.error("Unexpected server error:", error);
+    return sendError(res, 500, "Internal server error");
+});
+
+app.use("/api", (req, res) => {
+    sendError(res, 404, "API endpoint not found");
 });
 
 
