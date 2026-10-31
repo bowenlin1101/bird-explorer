@@ -236,7 +236,7 @@ app.get("/api/birds", (req, res) => {
             return false;
         }
 
-        if (filters.family && bird.Family.toLowerCase() !== filters.family) {
+        if (filters.family && bird.Family.toLowerCase() !== filters.family && bird.Family_e.toLowerCase() !== filters.family) {
             return false;
         }
 

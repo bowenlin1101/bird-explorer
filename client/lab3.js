@@ -8,8 +8,8 @@ const API = {
     lists: "api/lists",
     list: id => `api/lists/${encodeURIComponent(id)}`,
     orders: "api/orders",
-    families: order =>
-        `api/orders/${encodeURIComponent(order)}/families?language=0`
+    families: (order, language = "0") =>
+        `api/orders/${encodeURIComponent(order)}/families?language=${language}`
 };
 
 const $ = id => document.getElementById(id);
@@ -461,7 +461,7 @@ function resetSearchFields() {
     $("family-select").replaceChildren(
         new Option("Select a family...", "")
     );
-
+    $("family-language").value = "0";
     $("family-select").disabled = true;
     $("iucn-select").value = "";
 }
@@ -552,7 +552,7 @@ async function loadFamilies(order) {
 
     try {
         const families = await requestJson(
-            API.families(order)
+            API.families(order, $("family-language").value)
         );
 
         if (requestId !== state.familiesRequest) {
@@ -619,6 +619,10 @@ function initSearch() {
             loadFamilies(event.target.value);
         }
     );
+
+    $("family-language").addEventListener("change", () => {
+        loadFamilies($("order-select").value);
+    });
 
     // Family changes
     $("family-select").addEventListener(
