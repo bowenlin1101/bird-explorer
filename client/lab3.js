@@ -803,7 +803,7 @@ async function submitListForm(event) {
     listForm.submit.disabled = true;
 
     try {
-        const birdIds = [...state.selectedBirdIds];
+        const addBirdIds = [...state.selectedBirdIds];
 
         if (creatingNew) {
             // Create a new list containing selected birds.
@@ -812,7 +812,7 @@ async function submitListForm(event) {
                 jsonOptions("POST", {
                     name,
                     description,
-                    birdIds
+                    addBirdIds
                 })
             );
 
@@ -821,7 +821,7 @@ async function submitListForm(event) {
             await requestJson(
                 API.list(selectedList),
                 jsonOptions("PATCH", {
-                    birdIds
+                    addBirdIds
                 })
             );
         }
