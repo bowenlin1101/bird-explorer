@@ -71,3 +71,38 @@ main {
 .bird-search button:hover {
   background: #1c4329;
 }
+
+/*Pagination*/
+.pagination {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 2rem;
+  margin-bottom: 2rem;
+}
+
+.pagination button {
+  padding: 0.6rem 1rem;
+  border: 1px solid #b7c9b5;
+  border-radius: 6px;
+  background: white;
+  color: #275b37;
+  cursor: pointer;
+  font: inherit;
+}
+
+.pagination button:hover:not(:disabled) {
+  background: #e5f0e3;
+}
+
+.pagination button[aria-current="page"] {
+  background: #275b37;
+  color: white;
+  border-color: #275b37;
+}
+
+.pagination button:disabled {
+  cursor: default;
+  opacity: 0.7;
+}

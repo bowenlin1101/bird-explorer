@@ -1,89 +1,108 @@
 import { useEffect, useState } from "react";
 import BirdCard from "./components/BirdCard";
 import BirdSearch from "./components/BirdSearch";
+import Pagination from "./components/Pagination";
 
 function App() {
-    const [birds, setBirds] = useState([]);
-    const [filters, setFilters] = useState({});
-    const [error, setError] = useState("");
-    const [loading, setLoading] = useState(false);
+  const [birds, setBirds] = useState([]);
+  const [filters, setFilters] = useState({});
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-    useEffect(() => {
-        const controller = new AbortController();
 
-        async function loadBirds() {
-            setLoading(true);
-            setError("");
+  useEffect(() => {
+      const controller = new AbortController();
 
-            try {
-                const params = new URLSearchParams({
-                    page: "1",
-                    ...filters
-                });
+      async function loadBirds() {
+          setLoading(true);
+          setError("");
 
-                const response = await fetch(`/api/birds?${params}`, {
-                    signal: controller.signal
-                });
+          try {
+            const params = new URLSearchParams({
+              ...filters,
+              page: String(page)
+            });
 
-                if (!response.ok) {
-                    const result = await response.json();
-                    throw new Error(result.error || "Failed to load birds");
-                }
+              const response = await fetch(`/api/birds?${params}`, {
+                  signal: controller.signal
+              });
 
-                const result = await response.json();
-                setBirds(Object.entries(result.data));
+              if (!response.ok) {
+                  const result = await response.json();
+                  throw new Error(result.error || "Failed to load birds");
+              }
 
-            } catch (error) {
-                if (error.name !== "AbortError") {
-                    setError(error.message);
-                }
-            } finally {
-                if (!controller.signal.aborted) {
-                    setLoading(false);
-                }
-            }
-        }
+              const result = await response.json();
 
-        loadBirds();
+              setBirds(Object.entries(result.data));
+              setPagination(result.pagination);
 
-        return () => controller.abort();
-    }, [filters]);
+          } catch (error) {
+              if (error.name !== "AbortError") {
+                  setError(error.message);
+              }
+          } finally {
+              if (!controller.signal.aborted) {
+                  setLoading(false);
+              }
+          }
+      }
 
-    function handleSearch(newFilters) {
-        setFilters(newFilters);
-    }
+      loadBirds();
 
-    return (
-        <main>
-            <h1>Bird Explorer</h1>
+      return () => controller.abort();
+  }, [filters, page]);
 
-            <BirdSearch onSearch={handleSearch} />
+  function handleSearch(newFilters) {
+    setPage(1); //A new search always gets the first page
+    setFilters(newFilters);
+  }
 
-            {error && <p role="alert">{error}</p>}
+  return (
+    <main>
+      <h1>Bird Explorer</h1>
 
-            {loading ? (
-                <p>Loading birds...</p>
-            ) : (
-                <>
-                    <h2>Results</h2>
+      <BirdSearch onSearch={handleSearch} />
 
-                    {birds.length === 0 && !error ? (
-                        <p>No birds found.</p>
-                    ) : (
-                        <section className="bird-grid">
-                            {birds.map(([id, bird]) => (
-                                <BirdCard
-                                    key={id}
-                                    id={id}
-                                    bird={bird}
-                                />
-                            ))}
-                        </section>
-                    )}
-                </>
-            )}
-        </main>
-    );
+      {error && <p role="alert">{error}</p>}
+      <h2>Results</h2>
+
+      {loading && <p>Loading birds...</p>}
+
+      {!loading && error && (
+          <p role="alert">{error}</p>
+      )}
+
+      {!loading && !error && birds.length === 0 && (
+          <p>No birds found.</p>
+      )}
+
+      {!loading && !error && birds.length > 0 && (
+          <>
+              <section className="bird-grid">
+                  {birds.map(([id, bird]) => (
+                      <BirdCard
+                          key={id}
+                          id={id}
+                          bird={bird}
+                      />
+                  ))}
+              </section>
+
+              {pagination && (
+                  <Pagination
+                      page={page}
+                      totalPages={pagination.totalPages}
+                      onPageChange={setPage}
+                  />
+              )}
+          </>
+      )}
+    
+    </main>
+  );
 }
 
 export default App;
