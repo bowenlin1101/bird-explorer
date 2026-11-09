@@ -43,8 +43,15 @@ function BirdDetailsModal({ birdId, onClose }) {
     }, [birdId]);
 
     return (
-        <div className="modal-backdrop">
-            <dialog open className="bird-details-modal" onClose={onClose}>
+        <div 
+            className="modal-backdrop" 
+            onClick={event => {
+                if (event.target === event.currentTarget) {
+                    onClose();
+                }
+            }}
+        >
+            <dialog open className="bird-details-modal">
                 <button
                     type="button"
                     className="modal-close"
