@@ -11,7 +11,7 @@ function BirdCard({ id, bird }) {
             <p>Conservation Status: {bird.IUCN || "Unknown"}</p>
 
             <a
-                href={bird.eBird}
+                href={`https://ebird.org/species/${bird.eBird}`}
                 target="_blank"
                 rel="noopener noreferrer"
             >
