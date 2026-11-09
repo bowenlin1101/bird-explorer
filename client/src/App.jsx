@@ -4,7 +4,7 @@ import BirdSearch from "./components/BirdSearch";
 import Pagination from "./components/Pagination";
 
 function App() {
-  const [birds, setBirds] = useState([]);
+  const [birdsToDisplay, setBirdsToDisplay] = useState([]);
   const [filters, setFilters] = useState({});
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState(null);
@@ -36,7 +36,7 @@ function App() {
 
               const result = await response.json();
 
-              setBirds(Object.entries(result.data));
+              setBirdsToDisplay(Object.entries(result.data));
               setPagination(result.pagination);
 
           } catch (error) {
@@ -75,14 +75,14 @@ function App() {
           <p role="alert">{error}</p>
       )}
 
-      {!loading && !error && birds.length === 0 && (
+      {!loading && !error && birdsToDisplay.length === 0 && (
           <p>No birds found.</p>
       )}
 
-      {!loading && !error && birds.length > 0 && (
+      {!loading && !error && birdsToDisplay.length > 0 && (
           <>
               <section className="bird-grid">
-                  {birds.map(([id, bird]) => (
+                  {birdsToDisplay.map(([id, bird]) => (
                       <BirdCard
                           key={id}
                           id={id}
