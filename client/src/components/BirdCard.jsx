@@ -1,4 +1,4 @@
-function BirdCard({ id, bird }) {
+function BirdCard({ id, bird, onViewDetails }) {
     return (
         <article className="bird-card">
             <h3>{bird.English_name}</h3>
@@ -17,6 +17,13 @@ function BirdCard({ id, bird }) {
             >
                 View on eBird
             </a>
+
+            <button
+                type="button"
+                onClick={() => onViewDetails(id)}
+            >
+                View Details
+            </button>
         </article>
     );
 }

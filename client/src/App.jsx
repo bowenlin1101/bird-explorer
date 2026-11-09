@@ -2,12 +2,14 @@ import { useEffect, useState } from "react";
 import BirdCard from "./components/BirdCard";
 import BirdSearch from "./components/BirdSearch";
 import Pagination from "./components/Pagination";
+import BirdDetailsModal from "./components/BirdDetailsModal";
 
 function App() {
   const [birdsToDisplay, setBirdsToDisplay] = useState([]);
   const [filters, setFilters] = useState({});
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState(null);
+  const [selectedBirdId, setSelectedBirdId] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -87,6 +89,7 @@ function App() {
                           key={id}
                           id={id}
                           bird={bird}
+                          onViewDetails={setSelectedBirdId}
                       />
                   ))}
               </section>
@@ -99,6 +102,12 @@ function App() {
                   />
               )}
           </>
+      )}
+      {selectedBirdId !== null && (
+          <BirdDetailsModal
+              birdId={selectedBirdId}
+              onClose={() => setSelectedBirdId(null)}
+          />
       )}
     
     </main>
