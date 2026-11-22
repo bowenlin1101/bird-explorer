@@ -56,6 +56,19 @@ function AddToListModal({
             return;
         }
 
+        if (selectedList === CREATE_NEW) {
+            if (!window.confirm(`Add ${selectedBirdIds.length} selected bird(s) to new list?`)) {
+                return;
+            }
+        } else {
+            if (!window.confirm(`Add ${selectedBirdIds.length} selected bird(s) to this list?`)) {
+                return;
+            }
+        }
+        
+        
+        setLoading(true);
+
         setSaving(true);
         setError("");
 
@@ -83,6 +96,7 @@ function AddToListModal({
                     })
                 });
             } else {
+
                 response = await fetch(`/api/lists/${selectedList}`, {
                     method: "PATCH",
                     headers: {

@@ -64,6 +64,15 @@ function MyLists({ currentUser }) {
     }
 
     async function handleTogglePrivacy() {
+        if (
+            activeList.private &&
+            !window.confirm(
+                "Make this list public? Anyone will be able to view it, including its birds, comments, and ratings."
+            )
+        ) {
+            return;
+        }
+
         if (!activeList || !isOwner(activeList)) return;
 
         setSaving(true);
