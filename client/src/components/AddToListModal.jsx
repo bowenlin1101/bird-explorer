@@ -1,43 +1,34 @@
 import { useEffect, useState } from "react";
+import { apiRequest } from "../api";
+import {
+    LIST_DESCRIPTION_MAX_LENGTH,
+    LIST_NAME_MAX_LENGTH,
+    MAX_LISTS_PER_USER
+} from "../limits";
 
-function AddToListModal({
-    currentUser,
-    selectedBirdIds,
-    onClose,
-    onComplete
-}) {
+const CREATE_NEW = "create-new";
+
+// Adds the selected search results to one of the user's lists, or to a new
+// list. Calls onComplete with a message describing what was saved.
+function AddToListModal({ currentUser, selectedBirdIds, onClose, onComplete }) {
     const [lists, setLists] = useState([]);
     const [selectedList, setSelectedList] = useState("");
     const [name, setName] = useState("");
     const [description, setDescription] = useState("");
+    const [isPublic, setIsPublic] = useState(false); // new lists are private by default
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
 
-    const CREATE_NEW = "create-new";
+    const atListLimit = lists.length >= MAX_LISTS_PER_USER;
 
     useEffect(() => {
         async function loadLists() {
             try {
-                const response = await fetch("/api/lists", {
-                    credentials: "include"
-                });
-
-                const data = await response.json();
-
-                if (!response.ok) {
-                    throw new Error(data.error || "Could not load lists.");
-                }
-
-                const allLists = Array.isArray(data) ? data : data.lists || [];
+                const allLists = await apiRequest("/lists");
 
                 // The lists endpoint also returns public lists, so show only this user's.
-                const userId = currentUser.id ?? currentUser.sub;
-                const ownedLists = allLists.filter(
-                    (list) => String(list.ownerId) === String(userId)
-                );
-
-                setLists(ownedLists);
+                setLists(allLists.filter(list => String(list.ownerId) === String(currentUser.id)));
             } catch (err) {
                 setError(err.message);
             } finally {
@@ -50,72 +41,49 @@ function AddToListModal({
 
     async function handleSubmit(event) {
         event.preventDefault();
+        setError("");
 
-        if (selectedBirdIds.length === 0) {
-            setError("Select at least one bird first.");
+        const creating = selectedList === CREATE_NEW;
+        const count = selectedBirdIds.length;
+
+        if (creating && !name.trim()) {
+            setError("Enter a name for the new list.");
             return;
         }
 
-        if (selectedList === CREATE_NEW) {
-            if (!window.confirm(`Add ${selectedBirdIds.length} selected bird(s) to new list?`)) {
-                return;
-            }
-        } else {
-            if (!window.confirm(`Add ${selectedBirdIds.length} selected bird(s) to this list?`)) {
-                return;
-            }
-        }
-        
-        
-        setLoading(true);
+        const targetName = creating
+            ? name.trim()
+            : lists.find(list => String(list.id) === selectedList)?.name;
+
+        const prompt = creating
+            ? `Create the ${isPublic ? "public" : "private"} list "${targetName}" with ${count} bird(s)?`
+            : `Add ${count} bird(s) to "${targetName}"?`;
+
+        if (!window.confirm(prompt)) return;
 
         setSaving(true);
-        setError("");
 
         try {
-            let response;
-
-            if (selectedList === CREATE_NEW) {
-                if (!name.trim()) {
-                    setError("Enter a name for the new list.");
-                    setSaving(false);
-                    return;
-                }
-
-                response = await fetch("/api/lists", {
+            if (creating) {
+                await apiRequest("/lists", {
                     method: "POST",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    credentials: "include",
-                    body: JSON.stringify({
+                    body: {
                         name: name.trim(),
                         description: description.trim(),
                         birdIds: selectedBirdIds,
-                        private: true
-                    })
+                        private: !isPublic
+                    }
                 });
+
+                onComplete(`Created the list "${targetName}" with ${count} bird(s).`);
             } else {
-
-                response = await fetch(`/api/lists/${selectedList}`, {
+                await apiRequest(`/lists/${selectedList}`, {
                     method: "PATCH",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    credentials: "include",
-                    body: JSON.stringify({
-                        addBirdIds: selectedBirdIds
-                    })
+                    body: { addBirdIds: selectedBirdIds }
                 });
+
+                onComplete(`Added ${count} bird(s) to "${targetName}".`);
             }
-
-            const data = await response.json();
-
-            if (!response.ok) {
-                throw new Error(data.error || "Could not update the list.");
-            }
-
-            onComplete();
         } catch (err) {
             setError(err.message);
         } finally {
@@ -132,12 +100,7 @@ function AddToListModal({
                 aria-labelledby="add-list-title"
                 onClick={(event) => event.stopPropagation()}
             >
-                <button
-                    type="button"
-                    className="modal-close"
-                    onClick={onClose}
-                    aria-label="Close"
-                >
+                <button type="button" className="modal-close" onClick={onClose} aria-label="Close">
                     ×
                 </button>
 
@@ -158,7 +121,11 @@ function AddToListModal({
                             <option value="" disabled>
                                 Select a list
                             </option>
-                            <option value={CREATE_NEW}>Create new list</option>
+                            <option value={CREATE_NEW} disabled={atListLimit}>
+                                {atListLimit
+                                    ? `Create new list (limit of ${MAX_LISTS_PER_USER} reached)`
+                                    : "Create new list"}
+                            </option>
 
                             {lists.map((list) => (
                                 <option key={list.id} value={list.id}>
@@ -169,35 +136,42 @@ function AddToListModal({
 
                         {selectedList === CREATE_NEW && (
                             <>
-                                <label htmlFor="new-list-name">List name</label>
+                                <label htmlFor="new-list-name">List name (required)</label>
                                 <input
                                     id="new-list-name"
                                     value={name}
                                     onChange={(event) => setName(event.target.value)}
+                                    maxLength={LIST_NAME_MAX_LENGTH}
                                     required
                                 />
 
-                                <label htmlFor="new-list-description">
-                                    Description
-                                </label>
+                                <label htmlFor="new-list-description">Description (optional)</label>
                                 <textarea
                                     id="new-list-description"
                                     value={description}
-                                    onChange={(event) =>
-                                        setDescription(event.target.value)
-                                    }
+                                    onChange={(event) => setDescription(event.target.value)}
+                                    maxLength={LIST_DESCRIPTION_MAX_LENGTH}
                                 />
+
+                                <label className="checkbox-label">
+                                    <input
+                                        type="checkbox"
+                                        checked={isPublic}
+                                        onChange={(event) => setIsPublic(event.target.checked)}
+                                    />
+                                    Public (visible to everyone)
+                                </label>
                             </>
                         )}
 
-                        {error && <p className="form-error">{error}</p>}
+                        {error && <p className="form-error" role="alert">{error}</p>}
 
                         <button
                             type="submit"
                             className="login-button"
                             disabled={saving || !selectedList}
                         >
-                            {saving ? "Saving..." : "Add to list"}
+                            {saving ? "Saving..." : selectedList === CREATE_NEW ? "Create list" : "Add to list"}
                         </button>
                     </form>
                 )}

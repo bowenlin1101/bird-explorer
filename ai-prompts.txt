@@ -14,3 +14,7 @@ Claude then implemented the missing requirements, one round per commit:
   Round 2 - Public lists for unauthenticated users (req 2.d, 2.e): /api/open/lists
             routes in server/server.js, client/src/components/PublicLists.jsx,
             client/src/components/ListBirdsTable.jsx.
+  Round 3 - User list creation and editing (req 3.a-3.e): list rules and PATCH
+            in server/server.js, client/src/limits.js, client/src/components/ListEditForm.jsx,
+            rewritten client/src/components/MyLists.jsx and AddToListModal.jsx,
+            selection only for logged-in users in App.jsx and BirdCard.jsx.

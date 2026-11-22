@@ -1,13 +1,43 @@
 import { useEffect, useState } from "react";
+import { apiRequest } from "../api";
+import { MAX_LISTS_PER_USER } from "../limits";
+import ListBirdsTable from "./ListBirdsTable";
+import ListEditForm from "./ListEditForm";
 
+// Card for one list in the overview grid.
+function ListCard({ list, showPrivacy, onOpen }) {
+    return (
+        <button type="button" className="my-list-card" onClick={() => onOpen(list.id)}>
+            <h3>{list.name}</h3>
+
+            {showPrivacy && (
+                <span className={`privacy-badge ${list.private ? "private" : "public"}`}>
+                    {list.private ? "🔒 Private" : "🌐 Public"}
+                </span>
+            )}
+
+            <p className="list-meta">
+                By {list.nickname} · {list.birdCount} birds · Updated{" "}
+                {new Date(list.modifiedAt).toLocaleString()}
+            </p>
+
+            {list.description && <p>{list.description}</p>}
+        </button>
+    );
+}
+
+// The logged-in user's lists plus other users' public lists. Opening a list
+// shows its details; owners can edit, remove birds from, and delete it.
 function MyLists({ currentUser }) {
     const [lists, setLists] = useState([]);
     const [activeList, setActiveList] = useState(null);
+    const [editing, setEditing] = useState(false);
     const [selectedBirdIds, setSelectedBirdIds] = useState([]);
     const [commentText, setCommentText] = useState("");
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
+    const [message, setMessage] = useState("");
 
     const currentUserId = currentUser?.id ?? currentUser?.sub;
 
@@ -18,169 +48,89 @@ function MyLists({ currentUser }) {
     const myLists = lists.filter((list) => isOwner(list));
     const otherLists = lists.filter((list) => !isOwner(list));
 
-    useEffect(() => {
-        async function loadLists() {
-            try {
-                const response = await fetch("/api/lists", {
-                    credentials: "include"
-                });
-
-                const data = await response.json();
-
-                if (!response.ok) {
-                    throw new Error(data.error || "Could not load lists.");
-                }
-
-                setLists(Array.isArray(data) ? data : data.lists || []);
-            } catch (err) {
-                setError(err.message);
-            } finally {
-                setLoading(false);
-            }
-        }
-
-        loadLists();
-    }, []);
-
-    async function handleOpenList(listId) {
-        setError("");
-        setSelectedBirdIds([]);
-
+    async function loadLists() {
         try {
-            const response = await fetch(`/api/lists/${listId}`, {
-                credentials: "include"
-            });
-
-            const data = await response.json();
-
-            if (!response.ok) {
-                throw new Error(data.error || "Could not load this list.");
-            }
-
-            setActiveList(data.list || data);
-        } catch (err) {
-            setError(err.message);
-        }
-    }
-
-    async function handleTogglePrivacy() {
-        if (
-            activeList.private &&
-            !window.confirm(
-                "Make this list public? Anyone will be able to view it, including its birds, comments, and ratings."
-            )
-        ) {
-            return;
-        }
-
-        if (!activeList || !isOwner(activeList)) return;
-
-        setSaving(true);
-        setError("");
-
-        const newPrivacy = !activeList.private;
-
-        try {
-            const response = await fetch(
-                `/api/lists/${activeList.id}/privacy`,
-                {
-                    method: "PATCH",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    credentials: "include",
-                    body: JSON.stringify({
-                        private: newPrivacy
-                    })
-                }
-            );
-
-            const data = await response.json();
-
-            if (!response.ok) {
-                throw new Error(data.error || "Could not update privacy.");
-            }
-
-            setActiveList((current) => ({
-                ...current,
-                private: data.private
-            }));
-
-            setLists((current) =>
-                current.map((list) =>
-                    list.id === activeList.id
-                        ? { ...list, private: data.private }
-                        : list
-                )
-            );
+            setLists(await apiRequest("/lists"));
         } catch (err) {
             setError(err.message);
         } finally {
-            setSaving(false);
+            setLoading(false);
         }
+    }
+
+    useEffect(() => {
+        loadLists();
+    }, []);
+
+    function showMessage(text) {
+        setError("");
+        setMessage(text);
+    }
+
+    function closeList() {
+        setActiveList(null);
+        setEditing(false);
+        setSelectedBirdIds([]);
+        setError("");
+        setMessage("");
+    }
+
+    async function handleOpenList(listId) {
+        setError("");
+        setMessage("");
+        setSelectedBirdIds([]);
+        setEditing(false);
+
+        try {
+            setActiveList(await apiRequest(`/lists/${listId}`));
+        } catch (err) {
+            // The list may have been deleted or made private by its owner.
+            setError(err.message);
+            loadLists();
+        }
+    }
+
+    // Apply a saved list to both the detail view and the overview.
+    function applyUpdatedList(updated) {
+        setActiveList((current) => ({ ...current, ...updated }));
+        setLists((current) =>
+            current
+                .map((list) => (list.id === updated.id ? { ...list, ...updated } : list))
+                .sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt))
+        );
     }
 
     function handleToggleSelect(birdId) {
         setSelectedBirdIds((current) =>
-            current.some((id) => String(id) === String(birdId))
-                ? current.filter((id) => String(id) !== String(birdId))
+            current.includes(birdId)
+                ? current.filter((id) => id !== birdId)
                 : [...current, birdId]
         );
     }
 
-    function handleSelectAll() {
-        const allBirdIds = activeList.birds.map((item) =>
-            Array.isArray(item) ? item[0] : item.id
-        );
-
-        setSelectedBirdIds(allBirdIds);
-    }
-
-    function handleUnselectAll() {
-        setSelectedBirdIds([]);
-    }
-
-    async function handleDeleteSelected() {
+    async function handleRemoveSelected() {
         if (selectedBirdIds.length === 0) return;
 
-        const confirmed = window.confirm(
-            `Remove ${selectedBirdIds.length} selected birds from this list?`
-        );
+        const names = activeList.birds
+            .filter((bird) => selectedBirdIds.includes(bird.id))
+            .map((bird) => bird.English_name);
 
-        if (!confirmed) return;
+        if (!window.confirm(`Remove ${names.length} bird(s) from "${activeList.name}"?\n\n${names.join("\n")}`)) {
+            return;
+        }
 
         setSaving(true);
         setError("");
 
         try {
-            const response = await fetch(`/api/lists/${activeList.id}`, {
+            const updated = await apiRequest(`/lists/${activeList.id}`, {
                 method: "PATCH",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                credentials: "include",
-                body: JSON.stringify({
-                    removeBirdIds: selectedBirdIds
-                })
+                body: { removeBirdIds: selectedBirdIds }
             });
 
-            if (!response.ok) {
-                const data = await response.json().catch(() => ({}));
-                throw new Error(data.error || "Could not remove selected birds.");
-            }
-
-            setActiveList((current) => ({
-                ...current,
-                birds: current.birds.filter((item) => {
-                    const birdId = Array.isArray(item) ? item[0] : item.id;
-
-                    return !selectedBirdIds.some(
-                        (id) => String(id) === String(birdId)
-                    );
-                })
-            }));
-
+            applyUpdatedList(updated);
             setSelectedBirdIds([]);
+            showMessage(`Removed ${names.join(", ")} from "${updated.name}".`);
         } catch (err) {
             setError(err.message);
         } finally {
@@ -189,7 +139,7 @@ function MyLists({ currentUser }) {
     }
 
     async function handleDeleteList() {
-        if (!window.confirm("Are you sure you want to delete this list?")) {
+        if (!window.confirm(`Delete the list "${activeList.name}"? This cannot be undone.`)) {
             return;
         }
 
@@ -197,22 +147,12 @@ function MyLists({ currentUser }) {
         setError("");
 
         try {
-            const response = await fetch(`/api/lists/${activeList.id}`, {
-                method: "DELETE",
-                credentials: "include"
-            });
+            await apiRequest(`/lists/${activeList.id}`, { method: "DELETE" });
 
-            if (!response.ok) {
-                const data = await response.json().catch(() => ({}));
-                throw new Error(data.error || "Could not delete this list.");
-            }
-
-            setLists((current) =>
-                current.filter((list) => list.id !== activeList.id)
-            );
-
-            setActiveList(null);
-            setSelectedBirdIds([]);
+            const deletedName = activeList.name;
+            setLists((current) => current.filter((list) => list.id !== activeList.id));
+            closeList();
+            showMessage(`Deleted the list "${deletedName}".`);
         } catch (err) {
             setError(err.message);
         } finally {
@@ -371,19 +311,12 @@ function MyLists({ currentUser }) {
         <section className="my-lists-page">
             <h1>Lists</h1>
 
-            {error && <p className="form-error">{error}</p>}
+            {error && <p className="form-error" role="alert">{error}</p>}
+            {message && <p className="form-success" role="status">{message}</p>}
 
             {activeList ? (
                 <div className="list-details">
-                    <button
-                        type="button"
-                        className="back-button"
-                        onClick={() => {
-                            setActiveList(null);
-                            setSelectedBirdIds([]);
-                            setError("");
-                        }}
-                    >
+                    <button type="button" className="back-button" onClick={closeList}>
                         ← Back to Lists
                     </button>
 
@@ -391,123 +324,85 @@ function MyLists({ currentUser }) {
                         <div>
                             <h2>{activeList.name}</h2>
 
-                            <span
-                                className={`privacy-badge ${
-                                    activeList.private ? "private" : "public"
-                                }`}
-                            >
+                            <span className={`privacy-badge ${activeList.private ? "private" : "public"}`}>
                                 {activeList.private ? "🔒 Private" : "🌐 Public"}
                             </span>
 
-                            {activeList.description && (
-                                <p>{activeList.description}</p>
-                            )}
+                            <p className="list-meta">
+                                By {activeList.nickname} · {activeList.birds.length} birds · Created{" "}
+                                {new Date(activeList.createdAt).toLocaleString()} · Updated{" "}
+                                {new Date(activeList.modifiedAt).toLocaleString()}
+                            </p>
 
-                            <p>{activeList.birds?.length || 0} birds</p>
-
-                            {isOwner(activeList) && (
-                                <button
-                                    type="button"
-                                    className="privacy-toggle-button"
-                                    onClick={handleTogglePrivacy}
-                                    disabled={saving}
-                                >
-                                    {saving
-                                        ? "Saving..."
-                                        : activeList.private
-                                            ? "Make Public"
-                                            : "Make Private"}
-                                </button>
-                            )}
+                            <p>{activeList.description || "No description."}</p>
                         </div>
 
-                        {isOwner(activeList) && (
-                            <button
-                                type="button"
-                                className="delete-list-button"
-                                onClick={handleDeleteList}
-                                disabled={saving}
-                            >
-                                Delete List
-                            </button>
+                        {isOwner(activeList) && !editing && (
+                            <div className="list-owner-actions">
+                                <button type="button" onClick={() => setEditing(true)} disabled={saving}>
+                                    Edit details
+                                </button>
+                                <button
+                                    type="button"
+                                    className="delete-list-button"
+                                    onClick={handleDeleteList}
+                                    disabled={saving}
+                                >
+                                    Delete List
+                                </button>
+                            </div>
                         )}
                     </div>
 
-                    {activeList.birds?.length > 0 && isOwner(activeList) && (
+                    {editing && (
+                        <ListEditForm
+                            list={activeList}
+                            onCancel={() => setEditing(false)}
+                            onSaved={(updated, summary) => {
+                                applyUpdatedList(updated);
+                                setEditing(false);
+                                showMessage(summary);
+                            }}
+                        />
+                    )}
+
+                    {isOwner(activeList) && (
                         <div className="selection-toolbar">
-                            <span>
-                                {selectedBirdIds.length} birds selected
-                            </span>
+                            <span>{selectedBirdIds.length} birds selected</span>
 
                             <button
                                 type="button"
-                                onClick={handleSelectAll}
+                                onClick={() => setSelectedBirdIds(activeList.birds.map((bird) => bird.id))}
                             >
                                 Select All
                             </button>
 
-                            <button
-                                type="button"
-                                onClick={handleUnselectAll}
-                            >
+                            <button type="button" onClick={() => setSelectedBirdIds([])}>
                                 Unselect All
                             </button>
 
                             <button
                                 type="button"
                                 className="delete-selected-button"
-                                onClick={handleDeleteSelected}
+                                onClick={handleRemoveSelected}
                                 disabled={selectedBirdIds.length === 0 || saving}
                             >
-                                {saving ? "Deleting..." : "Delete Selected"}
+                                Remove Selected
                             </button>
                         </div>
                     )}
 
-                    {activeList.birds?.length > 0 ? (
-                        <div className="list-birds">
-                            {activeList.birds.map((item) => {
-                                const bird = Array.isArray(item) ? item[1] : item;
-                                const birdId = Array.isArray(item) ? item[0] : item.id;
+                    <ListBirdsTable
+                        birds={activeList.birds}
+                        selectedIds={selectedBirdIds}
+                        onToggleSelect={isOwner(activeList) ? handleToggleSelect : undefined}
+                    />
 
-                                const selected = selectedBirdIds.some(
-                                    (id) => String(id) === String(birdId)
-                                );
-
-                                return (
-                                    <article
-                                        className={`list-bird ${selected ? "selected" : ""}`}
-                                        key={birdId}
-                                        onClick={() => {
-                                            if (isOwner(activeList)) {
-                                                handleToggleSelect(birdId);
-                                            }
-                                        }}
-                                        onKeyDown={(e) => {
-                                            if (
-                                                isOwner(activeList) &&
-                                                (e.key === "Enter" || e.key === " ")
-                                            ) {
-                                                e.preventDefault();
-                                                handleToggleSelect(birdId);
-                                            }
-                                        }}
-                                        role={isOwner(activeList) ? "checkbox" : undefined}
-                                        aria-checked={
-                                            isOwner(activeList) ? selected : undefined
-                                        }
-                                        tabIndex={isOwner(activeList) ? 0 : undefined}
-                                    >
-                                        <h3>{bird.English_name}</h3>
-                                        <p>
-                                            <em>{bird.Scientific_name}</em>
-                                        </p>
-                                    </article>
-                                );
-                            })}
-                        </div>
-                    ) : (
-                        <p>This list has no birds yet.</p>
+                    {isOwner(activeList) && (
+                        <p className="feedback-hint">
+                            To add birds, search on the Birds page, select them and choose
+                            &quot;Add to list&quot;.
+                        </p>
                     )}
 
                     <section className="list-feedback">
@@ -661,58 +556,29 @@ function MyLists({ currentUser }) {
             ) : (
                 <>
                     <section className="list-section">
-                        <h2>My Lists</h2>
+                        <h2>My Lists ({myLists.length} of {MAX_LISTS_PER_USER})</h2>
 
                         {myLists.length > 0 ? (
                             <div className="my-lists-grid">
                                 {myLists.map((list) => (
-                                    <button
-                                        type="button"
-                                        className="my-list-card"
-                                        key={list.id}
-                                        onClick={() => handleOpenList(list.id)}
-                                    >
-                                        <h3>{list.name}</h3>
-
-                                        <span
-                                            className={`privacy-badge ${
-                                                list.private ? "private" : "public"
-                                            }`}
-                                        >
-                                            {list.private
-                                                ? "🔒 Private"
-                                                : "🌐 Public"}
-                                        </span>
-
-                                        {list.description && (
-                                            <p>{list.description}</p>
-                                        )}
-                                    </button>
+                                    <ListCard key={list.id} list={list} showPrivacy onOpen={handleOpenList} />
                                 ))}
                             </div>
                         ) : (
-                            <p>You haven’t created any lists yet.</p>
+                            <p>
+                                You haven&apos;t created any lists yet. Search for birds on the
+                                Birds page, select them and choose &quot;Add to list&quot;.
+                            </p>
                         )}
                     </section>
 
                     <section className="list-section">
-                        <h2>Public Lists</h2>
+                        <h2>Public Lists by Others</h2>
 
                         {otherLists.length > 0 ? (
                             <div className="my-lists-grid">
                                 {otherLists.map((list) => (
-                                    <button
-                                        type="button"
-                                        className="my-list-card"
-                                        key={list.id}
-                                        onClick={() => handleOpenList(list.id)}
-                                    >
-                                        <h3>{list.name}</h3>
-
-                                        {list.description && (
-                                            <p>{list.description}</p>
-                                        )}
-                                    </button>
+                                    <ListCard key={list.id} list={list} onOpen={handleOpenList} />
                                 ))}
                             </div>
                         ) : (

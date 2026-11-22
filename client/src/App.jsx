@@ -23,6 +23,7 @@ function App() {
     const [selectedBirdId, setSelectedBirdId] = useState(null);
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(false);
+    const [listMessage, setListMessage] = useState("");
 
     const isAdmin = currentUser?.role === "admin";
 
@@ -112,6 +113,7 @@ function App() {
     
             setCurrentUser(null);
             setActivePage("birds");
+            setSelectedBirdIds([]);
         } catch (error) {
             console.error("Logout failed:", error);
         }
@@ -216,6 +218,10 @@ function App() {
                         <p>No birds found.</p>
                     )}
 
+                    {listMessage && <p className="form-success" role="status">{listMessage}</p>}
+
+                    {/* Selecting birds and adding them to lists is only for logged-in users. */}
+                    {currentUser && (
                     <div className="selection-toolbar">
                         <span>{selectedBirdIds.length} birds selected</span>
 
@@ -231,11 +237,15 @@ function App() {
                             type="button"
                             className="add-to-list-button"
                             disabled={selectedBirdIds.length === 0}
-                            onClick={() => setShowAddToListModal(true)}
+                            onClick={() => {
+                                setListMessage("");
+                                setShowAddToListModal(true);
+                            }}
                         >
                             Add to list
                         </button>
                     </div>
+                    )}
 
                     {!loading && !error && birdsToDisplay.length > 0 && (
                         <>
@@ -247,7 +257,7 @@ function App() {
                                         bird={bird}
                                         onViewDetails={setSelectedBirdId}
                                         selected={selectedBirdIds.includes(id)}
-                                        onToggleSelect={handleToggleSelect}
+                                        onToggleSelect={currentUser ? handleToggleSelect : undefined}
                                     />
                                 ))}
                             </section>
@@ -274,9 +284,10 @@ function App() {
                             currentUser={currentUser}
                             selectedBirdIds={selectedBirdIds}
                             onClose={() => setShowAddToListModal(false)}
-                            onComplete={() => {
+                            onComplete={(message) => {
                                 setShowAddToListModal(false);
                                 setSelectedBirdIds([]);
+                                setListMessage(message);
                             }}
                         />
                     )}

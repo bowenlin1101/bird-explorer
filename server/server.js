@@ -26,7 +26,8 @@ const LIMITS = {
     description: 500,
     comment: 500,
     author: 50,
-    birdsPerList: 100
+    birdsPerList: 100,
+    listsPerUser: 20
 };
 
 const IUCN_CODES = new Set([
@@ -88,8 +89,10 @@ function parseListId(value) {
     return Number.isSafeInteger(id) ? id : null;
 }
 
-function isListNameTaken(name, excludeId = null) {
+// List names only need to be unique among the same user's lists.
+function isListNameTaken(name, ownerId, excludeId = null) {
     return lists.some(list =>
+        list.ownerId === ownerId &&
         list.id !== excludeId &&
         list.name.toLowerCase() === name.toLowerCase()
     );
@@ -131,6 +134,15 @@ function toPublicSummary(list) {
         averageRating: getAverageRating(list),
         ratingCount: (list.ratings ?? []).length,
         modifiedAt: list.modifiedAt
+    };
+}
+
+// Add the creator nickname and bird count to a list for authenticated views.
+function withListInfo(list) {
+    return {
+        ...list,
+        nickname: getCreatorNickname(list),
+        birdCount: list.birdIds.length
     };
 }
 
@@ -182,6 +194,19 @@ function updateList(index, updatedList) {
 function handleSaveError(res, error, message) {
     console.error(message, error);
     return sendError(res, 500, message);
+}
+
+// A list needs at least one bird and at most LIMITS.birdsPerList.
+function validateBirdCount(count) {
+    if (count === 0) {
+        return "A list must contain at least one bird";
+    }
+
+    if (count > LIMITS.birdsPerList) {
+        return `A list cannot contain more than ${LIMITS.birdsPerList} birds`;
+    }
+
+    return null;
 }
 
 // Validate a list ID and retrieve its index.
@@ -423,9 +448,11 @@ app.get("/api/open/lists/:id", (req, res) => {
 // ============================================================================
 
 app.get("/api/lists", authenticateToken, (req, res) => {
-    const visibleLists = lists.filter(
-        list => !list.private || list.ownerId === req.user.sub
-    );
+    // The user's own lists plus everyone else's public lists.
+    const visibleLists = lists
+        .filter(list => !list.private || list.ownerId === req.user.sub)
+        .sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt))
+        .map(withListInfo);
 
     res.json(visibleLists);
 });
@@ -441,7 +468,7 @@ app.get("/api/lists/:id", authenticateToken, (req, res) => {
     }
 
     res.json({
-        ...list,
+        ...withListInfo(list),
         birds: getListBirds(list)
     });
 });
@@ -465,8 +492,18 @@ app.post("/api/lists", authenticateToken, (req, res) => {    const {
         return sendError(res, 400, "List name is required and must be text");
     }
 
-    if (isListNameTaken(trimmedName)) {
-        return sendError(res, 409, "A list with this name already exists");
+    if (isListNameTaken(trimmedName, req.user.sub)) {
+        return sendError(res, 409, `You already have a list named "${trimmedName}". Choose a different name.`);
+    }
+
+    const ownedCount = lists.filter(list => list.ownerId === req.user.sub).length;
+
+    if (ownedCount >= LIMITS.listsPerUser) {
+        return sendError(
+            res,
+            400,
+            `You can have at most ${LIMITS.listsPerUser} lists. Delete a list before creating a new one.`
+        );
     }
 
     // Validate and truncate description.
@@ -485,9 +522,10 @@ app.post("/api/lists", authenticateToken, (req, res) => {    const {
     }
 
     const uniqueBirdIds = [...new Set(birdIds.map(id => id.toUpperCase()))];
+    const birdCountError = validateBirdCount(uniqueBirdIds.length);
 
-    if (uniqueBirdIds.length > LIMITS.birdsPerList) {
-        return sendError(res, 400, "A list cannot contain more than 100 birds");
+    if (birdCountError) {
+        return sendError(res, 400, birdCountError);
     }
 
     const now = new Date().toISOString();
@@ -507,7 +545,7 @@ app.post("/api/lists", authenticateToken, (req, res) => {    const {
 
     try {
         saveLists([...lists, newList]);
-        res.status(201).json(newList);
+        res.status(201).json(withListInfo(newList));
 
     } catch (error) {
         handleSaveError(res, error, "Failed to create list");
@@ -527,11 +565,17 @@ app.patch("/api/lists/:id", authenticateToken, (req, res) => {
     if (list.ownerId !== req.user.sub) {
         return sendError(res, 403, "You do not have permission to update this list");
     }
-    const { name, addBirdIds = [], removeBirdIds = [] } = req.body ?? {};
+    const {
+        name,
+        description,
+        private: isPrivate,
+        addBirdIds = [],
+        removeBirdIds = []
+    } = req.body ?? {};
 
+    // Fields that are not supplied keep their current values.
     let updatedName = list.name;
 
-    // Update name if supplied.
     if (name !== undefined) {
         updatedName = sanitizeText(name, LIMITS.listName);
 
@@ -539,41 +583,63 @@ app.patch("/api/lists/:id", authenticateToken, (req, res) => {
             return sendError(res, 400, "List name cannot be empty");
         }
 
-        if (isListNameTaken(updatedName, list.id)) {
-            return sendError(res, 409, "A list with this name already exists");
+        if (isListNameTaken(updatedName, req.user.sub, list.id)) {
+            return sendError(res, 409, `You already have a list named "${updatedName}". Choose a different name.`);
         }
     }
 
-    // Validate bird IDs.
-    if (!isValidBirdIdArray(addBirdIds) || !isValidBirdIdArray(removeBirdIds)) {
-        return sendError(res, 400, "Invalid bird IDs");
+    let updatedDescription = list.description;
+
+    if (description !== undefined) {
+        updatedDescription = sanitizeText(description, LIMITS.description);
+
+        if (updatedDescription === null) {
+            return sendError(res, 400, "Description must be a string");
+        }
     }
 
-    // Add birds.
+    if (isPrivate !== undefined && typeof isPrivate !== "boolean") {
+        return sendError(res, 400, "Private must be true or false");
+    }
+
+    // Validate bird IDs, so birds that are not in the database cannot be added.
+    if (!isValidBirdIdArray(addBirdIds) || !isValidBirdIdArray(removeBirdIds)) {
+        return sendError(res, 400, "Bird IDs must refer to birds in the database");
+    }
+
     const updatedBirdIds = new Set([
         ...list.birdIds,
         ...addBirdIds.map(id => id.toUpperCase())
     ]);
 
-    // Remove birds.
     for (const id of removeBirdIds) {
         updatedBirdIds.delete(id.toUpperCase());
     }
 
-    if (updatedBirdIds.size > LIMITS.birdsPerList) {
-        return sendError(res, 400, "A list cannot contain more than 100 birds");
+    const birdCountError = validateBirdCount(updatedBirdIds.size);
+
+    if (birdCountError) {
+        return sendError(
+            res,
+            400,
+            updatedBirdIds.size === 0
+                ? `${birdCountError}. Delete the list instead if you no longer need it.`
+                : birdCountError
+        );
     }
 
     const updatedList = {
         ...list,
         name: updatedName,
+        description: updatedDescription,
+        private: isPrivate ?? list.private,
         birdIds: [...updatedBirdIds],
         modifiedAt: new Date().toISOString()
     };
 
     try {
         updateList(index, updatedList);
-        res.json(updatedList);
+        res.json({ ...withListInfo(updatedList), birds: getListBirds(updatedList) });
 
     } catch (error) {
         handleSaveError(res, error, "Failed to update list");
@@ -810,46 +876,6 @@ app.post("/api/lists/:id/ratings", authenticateToken, (req, res) => {
         });
     } catch (error) {
         handleSaveError(res, error, "Failed to save rating");
-    }
-});
-
-// ============================================================================
-// LIST PRIVACY
-// ============================================================================
-
-app.patch("/api/lists/:id/privacy", authenticateToken, (req, res) => {
-    const index = getListIndex(req, res);
-    if (index === -1) return;
-
-    const list = lists[index];
-
-    // Only the owner can change privacy.
-    if (list.ownerId !== req.user.sub) {
-        return sendError(
-            res,
-            403,
-            "You do not have permission to change this list's privacy"
-        );
-    }
-
-    const isPrivate = req.body?.private;
-
-    if (typeof isPrivate !== "boolean") {
-        return sendError(res, 400, "Private must be true or false");
-    }
-
-    const updatedList = {
-        ...list,
-        private: isPrivate,
-        modifiedAt: new Date().toISOString()
-    };
-
-    try {
-        updateList(index, updatedList);
-        res.json(updatedList);
-
-    } catch (error) {
-        handleSaveError(res, error, "Failed to update list privacy");
     }
 });
 
