@@ -1,6 +1,7 @@
 const express = require("express");
 const bcrypt = require("bcrypt");
 const db = require("../db/database");
+const authenticateToken = require("../middleware/authenticateToken");
 
 const router = express.Router();
 
@@ -141,6 +142,20 @@ router.post("/login", (req, res) => {
       role: user.role
     }
   });
+});
+
+router.get("/me", authenticateToken, (req, res) => {
+    const user = db.prepare(`
+      SELECT id, email, nickname, role
+      FROM users
+      WHERE id = ?
+    `).get(req.user.sub);
+  
+    if (!user) {
+      return res.status(404).json({ error: "User not found." });
+    }
+  
+    res.json({ user });
 });
 
 module.exports = router;
