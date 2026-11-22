@@ -24,3 +24,6 @@ Claude then implemented the missing requirements, one round per commit:
   Round 5 - Change password and auth cleanup (req 1.a.v, 1.c, 1.d): POST /api/auth/password,
             server/utils/session.js, rewritten server/routes/auth.js,
             client/src/components/ChangePasswordModal.jsx, rewritten AuthPanel.jsx.
+  Round 6 - Third-party login via Beeceptor mock OAuth (req 1.e): server/routes/oauth.js,
+            OAuth settings in server/.env.example, OAuth button in AuthPanel.jsx and
+            login result notice in App.jsx.

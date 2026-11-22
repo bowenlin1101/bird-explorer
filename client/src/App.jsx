@@ -26,8 +26,22 @@ function App() {
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(false);
     const [listMessage, setListMessage] = useState("");
+    // Result of a third-party login, passed back by the server in the URL.
+    const [loginNotice] = useState(() => {
+        const params = new URLSearchParams(window.location.search);
+        if (params.has("loginError")) return { error: true, text: params.get("loginError") };
+        if (params.has("login")) return { error: false, text: "Logged in with Beeceptor." };
+        return null;
+    });
 
     const isAdmin = currentUser?.role === "admin";
+
+    // Remove the login result from the address bar so a refresh doesn't repeat it.
+    useEffect(() => {
+        if (loginNotice) {
+            window.history.replaceState(null, "", window.location.pathname);
+        }
+    }, [loginNotice]);
 
     useEffect(() => {
         async function checkLogin() {
@@ -217,6 +231,11 @@ function App() {
 
             {activePage === "birds" ? (
                 <>
+                    {loginNotice && (
+                        <p className={loginNotice.error ? "form-error" : "form-success"} role="status">
+                            {loginNotice.text}
+                        </p>
+                    )}
                     <h1>Bird Explorer</h1>
                     <PublicLists currentUser={currentUser} />
                     <BirdSearch onSearch={handleSearch} />
