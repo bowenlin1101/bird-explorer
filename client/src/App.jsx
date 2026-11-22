@@ -5,11 +5,13 @@ import Pagination from "./components/Pagination";
 import BirdDetailsModal from "./components/BirdDetailsModal";
 import AuthPanel from "./components/AuthPanel";
 import AddToListModal from "./components/AddToListModal";
+import MyLists from "./components/MyLists";
 
 function App() {
     const [currentUser, setCurrentUser] = useState(null);
     const [authLoading, setAuthLoading] = useState(true);
     const [showAuthModal, setShowAuthModal] = useState(false);
+    const [activePage, setActivePage] = useState("birds");
     const [birdsToDisplay, setBirdsToDisplay] = useState([]);
     const [selectedBirdIds, setSelectedBirdIds] = useState([]);
     const [showAddToListModal, setShowAddToListModal] = useState(false);
@@ -131,112 +133,138 @@ function App() {
     }
 
     return (
-        <main>
-        <header className="app-header">
-        <h1>Bird Explorer</h1>
+        <>
+            <header className="app-header">
+                <nav className="main-nav" aria-label="Main navigation">
+                    <button
+                        type="button"
+                        className={activePage === "birds" ? "nav-button active" : "nav-button"}
+                        onClick={() => setActivePage("birds")}
+                    >
+                        Birds
+                    </button>
 
-        {currentUser ? (
-            <div className="user-controls">
-                <span>Logged in as {currentUser.nickname}</span>
-                <button onClick={handleLogout} className="logout-button">Log Out</button>
-            </div>
-        ) : (
-            <button
-                type="button"
-                className="login-button"
-                onClick={() => setShowAuthModal(true)}
-            >
-                Login
-            </button>
-        )}
-    </header>
+                    <button
+                        type="button"
+                        className={activePage === "lists" ? "nav-button active" : "nav-button"}
+                        onClick={() => setActivePage("lists")}
+                    >
+                        Lists
+                    </button>
+                </nav>
 
-    {showAuthModal && !currentUser && (
-        <AuthPanel
-            onAuthenticated={handleAuthenticated}
-            onClose={() => setShowAuthModal(false)}
-        />
-    )}
+                <div className="header-auth">
+                    {currentUser ? (
+                        <div className="user-controls">
+                            <span>Logged in as {currentUser.nickname}</span>
+                            <button onClick={handleLogout} className="logout-button">Log Out</button>
+                        </div>
+                    ) : (
+                        <button
+                            type="button"
+                            className="login-button"
+                            onClick={() => setShowAuthModal(true)}
+                        >
+                            Login
+                        </button>
+                    )}
+                </div>
+            </header>
+            <main>
+                
 
-        <BirdSearch onSearch={handleSearch} />
+            {showAuthModal && !currentUser && (
+                <AuthPanel
+                    onAuthenticated={handleAuthenticated}
+                    onClose={() => setShowAuthModal(false)}
+                />
+            )}
 
-        {error && <p role="alert">{error}</p>}
-        <h2>Results</h2>
+            {activePage === "birds" ? (
+                <>
+                    <h1>Bird Explorer</h1>
+                    <BirdSearch onSearch={handleSearch} />
 
-        {loading && <p>Loading birds...</p>}
+                    {error && <p role="alert">{error}</p>}
+                    <h2>Results</h2>
 
-        {!loading && error && (
-            <p role="alert">{error}</p>
-        )}
+                    {loading && <p>Loading birds...</p>}
 
-        {!loading && !error && birdsToDisplay.length === 0 && (
-            <p>No birds found.</p>
-        )}
+                    {!loading && !error && birdsToDisplay.length === 0 && (
+                        <p>No birds found.</p>
+                    )}
 
-        <div className="selection-toolbar">
-            <span>{selectedBirdIds.length} birds selected</span>
+                    <div className="selection-toolbar">
+                        <span>{selectedBirdIds.length} birds selected</span>
 
-            <button type="button" onClick={handleSelectAllOnPage}>
-                Select all on page
-            </button>
+                        <button type="button" onClick={handleSelectAllOnPage}>
+                            Select all on page
+                        </button>
 
-            <button type="button" onClick={handleUnselectAll}>
-                Unselect all
-            </button>
-            <button
-                type="button"
-                className="add-to-list-button"
-                disabled={selectedBirdIds.length === 0}
-                onClick={() => setShowAddToListModal(true)}
-            >
-                Add to list
-            </button>
-        </div>
+                        <button type="button" onClick={handleUnselectAll}>
+                            Unselect all
+                        </button>
 
-        {!loading && !error && birdsToDisplay.length > 0 && (
-            <>
-                <section className="bird-grid">
-                    {birdsToDisplay.map(([id, bird]) => (
-                        <BirdCard
-                            key={id}
-                            id={id}
-                            bird={bird}
-                            onViewDetails={setSelectedBirdId}
-                            selected={selectedBirdIds.includes(id)}
-                            onToggleSelect={handleToggleSelect}
+                        <button
+                            type="button"
+                            className="add-to-list-button"
+                            disabled={selectedBirdIds.length === 0}
+                            onClick={() => setShowAddToListModal(true)}
+                        >
+                            Add to list
+                        </button>
+                    </div>
+
+                    {!loading && !error && birdsToDisplay.length > 0 && (
+                        <>
+                            <section className="bird-grid">
+                                {birdsToDisplay.map(([id, bird]) => (
+                                    <BirdCard
+                                        key={id}
+                                        id={id}
+                                        bird={bird}
+                                        onViewDetails={setSelectedBirdId}
+                                        selected={selectedBirdIds.includes(id)}
+                                        onToggleSelect={handleToggleSelect}
+                                    />
+                                ))}
+                            </section>
+
+                            {pagination && (
+                                <Pagination
+                                    page={page}
+                                    totalPages={pagination.totalPages}
+                                    onPageChange={setPage}
+                                />
+                            )}
+                        </>
+                    )}
+
+                    {selectedBirdId !== null && (
+                        <BirdDetailsModal
+                            birdId={selectedBirdId}
+                            onClose={() => setSelectedBirdId(null)}
                         />
-                    ))}
-                </section>
+                    )}
 
-                {pagination && (
-                    <Pagination
-                        page={page}
-                        totalPages={pagination.totalPages}
-                        onPageChange={setPage}
-                    />
-                )}
-            </>
-        )}
-        {selectedBirdId !== null && (
-            <BirdDetailsModal
-                birdId={selectedBirdId}
-                onClose={() => setSelectedBirdId(null)}
-            />
-        )}
-
-        {showAddToListModal && currentUser && (
-            <AddToListModal
-                currentUser={currentUser}
-                selectedBirdIds={selectedBirdIds}
-                onClose={() => setShowAddToListModal(false)}
-                onComplete={() => {
-                    setShowAddToListModal(false);
-                    setSelectedBirdIds([]);
-                }}
-            />
-        )}
-        
-        </main>
+                    {showAddToListModal && currentUser && (
+                        <AddToListModal
+                            currentUser={currentUser}
+                            selectedBirdIds={selectedBirdIds}
+                            onClose={() => setShowAddToListModal(false)}
+                            onComplete={() => {
+                                setShowAddToListModal(false);
+                                setSelectedBirdIds([]);
+                            }}
+                        />
+                    )}
+                </>
+            ) : (
+                currentUser ? <MyLists /> : <p>Please log in to view your lists.</p>
+            )}
+            
+            </main>
+        </>
     );
 }
 

@@ -46,6 +46,52 @@ main {
   outline-offset: 3px;
 }
 
+/*App Header*/
+.app-header {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0 24px;
+  border-bottom: 1px solid #dce5dc;
+  background: #fff;
+}
+
+.main-nav {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  flex: 1;
+}
+
+.nav-button {
+  border: 0;
+  border-radius: 0;
+  border-bottom: 3px solid transparent;
+  padding: 16px 24px;
+  background: transparent;
+  color: #35513a;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.nav-button:hover {
+  background: #edf5ee;
+}
+
+.nav-button.active {
+  border-bottom-color: #1b5e20;
+  background: transparent;
+  color: #1b5e20;
+}
+
+.header-auth {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+}
+
 /* Bird Selection Toolbar*/
 .selection-toolbar {
   display: flex;
@@ -285,6 +331,122 @@ main {
   cursor: not-allowed;
 }
 
+/* My Lists page */
+.my-lists-page {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 2rem;
+}
+
+.my-lists-page > h1 {
+  margin: 0 0 1.5rem;
+  color: #275b37;
+  font-size: 2rem;
+}
+
+.my-lists-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 1.25rem;
+}
+
+.my-list-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 150px;
+  padding: 1.5rem;
+  border: 1px solid #d5dfd0;
+  border-radius: 12px;
+  background: #fff;
+  color: #263b2a;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease,
+      transform 0.15s ease;
+}
+
+.my-list-card:hover {
+  border-color: #2e7d32;
+  box-shadow: 0 6px 18px rgba(39, 91, 55, 0.12);
+  transform: translateY(-2px);
+}
+
+.my-list-card:focus-visible {
+  outline: 3px solid rgba(46, 125, 50, 0.3);
+  outline-offset: 3px;
+}
+
+.my-list-card h2 {
+  margin: 0 0 0.6rem;
+  color: #275b37;
+  font-size: 1.25rem;
+}
+
+.my-list-card p {
+  margin: 0;
+  color: #627064;
+  line-height: 1.5;
+}
+
+/* Open list view */
+.list-details {
+  padding: 1.5rem;
+  border: 1px solid #d5dfd0;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.list-details > h2 {
+  margin: 0 0 0.5rem;
+  color: #275b37;
+  font-size: 1.75rem;
+}
+
+.list-details > p {
+  color: #627064;
+  line-height: 1.5;
+}
+
+.back-button {
+  margin: 0 0 1.5rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #267b48;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.back-button:hover {
+  text-decoration: underline;
+}
+
+.list-birds {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+.list-bird {
+  padding: 1.25rem;
+  border: 1px solid #d5dfd0;
+  border-radius: 10px;
+  background: #fafff8;
+}
+
+.list-bird h3 {
+  margin: 0 0 0.5rem;
+  color: #275b37;
+}
+
+.list-bird p {
+  margin: 0;
+  color: #627064;
+}
+
 /* Top bar */
 .app-header {
   display: flex;
@@ -415,5 +577,13 @@ main {
 
   .auth-modal {
     padding: 1.5rem;
+  }
+
+  .my-lists-page {
+    padding: 1.25rem;
+  }
+
+  .list-details {
+      padding: 1.25rem;
   }
 }
