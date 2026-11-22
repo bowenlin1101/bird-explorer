@@ -27,3 +27,5 @@ Claude then implemented the missing requirements, one round per commit:
   Round 6 - Third-party login via Beeceptor mock OAuth (req 1.e): server/routes/oauth.js,
             OAuth settings in server/.env.example, OAuth button in AuthPanel.jsx and
             login result notice in App.jsx.
+  Round 7 - Start page about text and search normalization (req 2.a, 2.b.iv):
+            normalizeForSearch/searchIndex in server/server.js, about section in App.jsx.

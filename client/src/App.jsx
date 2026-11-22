@@ -237,6 +237,21 @@ function App() {
                         </p>
                     )}
                     <h1>Bird Explorer</h1>
+                    <section className="about" aria-label="About Bird Explorer">
+                        <p>
+                            Bird Explorer lets you search the world&apos;s birds by name, order,
+                            family, region or IUCN conservation status, see each species&apos; details
+                            and link through to eBird, and browse bird lists shared by other birders.
+                        </p>
+                        {!currentUser && (
+                            <p>
+                                <button type="button" className="link-button" onClick={() => setShowAuthModal(true)}>
+                                    Log in or create a free account
+                                </button>{" "}
+                                to build your own lists, share them publicly, and review other people&apos;s lists.
+                            </p>
+                        )}
+                    </section>
                     <PublicLists currentUser={currentUser} />
                     <BirdSearch onSearch={handleSearch} />
 

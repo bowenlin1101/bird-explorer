@@ -49,6 +49,27 @@ let lists = JSON.parse(fs.readFileSync(LISTS_PATH, "utf8")).map(
     ({ ratings, comments, ...list }) => ({ ...list, reviews: list.reviews ?? [] })
 );
 
+// Search ignores case, whitespace and apostrophes ("annas hummingbird" finds
+// "Anna's Hummingbird"). Straight and curly apostrophes are both removed.
+function normalizeForSearch(value) {
+    return String(value ?? "")
+        .toLowerCase()
+        .replace(/[\s'\u2018\u2019\u02BC`]/g, "");
+}
+
+// Normalized copies of searchable fields, computed once at startup.
+const searchIndex = new Map(
+    Object.entries(birds).map(([id, bird]) => [id, {
+        name: normalizeForSearch(bird.English_name),
+        scientific: normalizeForSearch(bird.Scientific_name),
+        order: normalizeForSearch(bird.Order),
+        family: normalizeForSearch(bird.Family),
+        familyEnglish: normalizeForSearch(bird.Family_e),
+        range: normalizeForSearch(bird.Range),
+        locality: normalizeForSearch(bird.Locality)
+    }])
+);
+
 const birdEntries = Object.entries(birds).sort(
     ([idA, a], [idB, b]) =>
         a.English_name.localeCompare(b.English_name) ||
@@ -177,7 +198,7 @@ function parseSearch(value, name) {
         return { error: `${name} must contain at least 4 characters` };
     }
 
-    return { value: text.toLowerCase() };
+    return { value: normalizeForSearch(text) };
 }
 
 // Save through a temporary file to avoid partially written JSON.
@@ -273,8 +294,8 @@ app.get("/api/birds", (req, res) => {
         return sendError(res, 400, "Order and family must be strings");
     }
 
-    const normalizedOrder = sanitizeText(order ?? "", LIMITS.search).toLowerCase();
-    const normalizedFamily = sanitizeText(family ?? "", LIMITS.search).toLowerCase();
+    const normalizedOrder = normalizeForSearch(sanitizeText(order ?? "", LIMITS.search));
+    const normalizedFamily = normalizeForSearch(sanitizeText(family ?? "", LIMITS.search));
 
     // Validate IUCN.
     if (iucn !== undefined && typeof iucn !== "string") {
@@ -308,30 +329,32 @@ app.get("/api/birds", (req, res) => {
     };
 
     // Reject birds that fail any active filter.
-    const filtered = birdEntries.filter(([, bird]) => {
+    const filtered = birdEntries.filter(([id, bird]) => {
+        const fields = searchIndex.get(id);
+
         if (filters.search &&
-            !bird.English_name.toLowerCase().includes(filters.search) &&
-            !bird.Scientific_name.toLowerCase().includes(filters.search)) {
+            !fields.name.includes(filters.search) &&
+            !fields.scientific.includes(filters.search)) {
             return false;
         }
 
-        if (filters.order && bird.Order.toLowerCase() !== filters.order) {
+        if (filters.order && fields.order !== filters.order) {
             return false;
         }
 
-        if (filters.family && bird.Family.toLowerCase() !== filters.family && bird.Family_e.toLowerCase() !== filters.family) {
+        if (filters.family && fields.family !== filters.family && fields.familyEnglish !== filters.family) {
             return false;
         }
 
         if (filters.familySearch &&
-            !bird.Family.toLowerCase().includes(filters.familySearch) &&
-            !bird.Family_e.toLowerCase().includes(filters.familySearch)) {
+            !fields.family.includes(filters.familySearch) &&
+            !fields.familyEnglish.includes(filters.familySearch)) {
             return false;
         }
 
         if (filters.location &&
-            !(bird.Range ?? "").toLowerCase().includes(filters.location) &&
-            !(bird.Locality ?? "").toLowerCase().includes(filters.location)) {
+            !fields.range.includes(filters.location) &&
+            !fields.locality.includes(filters.location)) {
             return false;
         }
 
