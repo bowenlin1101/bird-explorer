@@ -33,3 +33,6 @@ Claude then implemented the missing requirements, one round per commit:
             .env, static route to client/dist with SPA fallback, JSON 404 for unknown API
             routes, remaining fetch calls moved to client/src/api.js, vite proxy target
             from API_TARGET.
+  Round 9 - Split server/server.js into modules (req 6.v): server/config.js,
+            server/utils/http.js, server/services/birdStore.js, server/services/listStore.js,
+            server/routes/birds.js, server/routes/publicLists.js, server/routes/lists.js.
