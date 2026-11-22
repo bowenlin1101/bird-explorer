@@ -1,3 +1,13 @@
 # Record all AI tools and prompts that you used to create substantial amounts of code.
 ChatGPT: 
 "Can you make this code well-structured and clean?" For all files after all functionality was written
+
+Claude Code (Anthropic):
+Prompt 1: "does this repo get full marks?" (pasted the lab 4 handout). Claude reviewed
+the repository against the rubric and listed missing requirements.
+Prompt 2: "cool let's do them step by step with one commit per round"
+Claude then implemented the missing requirements, one round per commit:
+  Round 1 - Administrator functionality (req 4): server/utils/validation.js,
+            server/middleware/requireAdmin.js, server/routes/admin.js, admin seeding in
+            server/db/database.js, client/src/api.js, client/src/components/AdminPanel.jsx,
+            admin tab and badge in client/src/App.jsx.

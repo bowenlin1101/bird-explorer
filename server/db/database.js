@@ -1,6 +1,13 @@
 const Database = require("better-sqlite3");
+const bcrypt = require("bcrypt");
 const path = require("path");
 const fs = require("fs");
+const {
+    ADMIN_NICKNAME,
+    normalizeEmail,
+    validateEmail,
+    validatePassword
+} = require("../utils/validation");
 
 const dataDir = path.join(__dirname, "../data");
 
@@ -25,5 +32,46 @@ db.exec(`
         createdAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
 `);
+
+// ============================================================================
+// ADMINISTRATOR ACCOUNT
+// The account with ADMIN_EMAIL is the designated site administrator. It is
+// created on first start with ADMIN_PASSWORD, so it always has a password.
+// ============================================================================
+
+function seedAdmin() {
+    const email = normalizeEmail(process.env.ADMIN_EMAIL);
+    const emailError = validateEmail(email);
+
+    if (emailError) {
+        throw new Error(`ADMIN_EMAIL in server/.env is invalid: ${emailError}`);
+    }
+
+    const existing = db.prepare("SELECT id FROM users WHERE email = ?").get(email);
+
+    if (existing) {
+        // Make sure the designated account keeps its admin role.
+        db.prepare("UPDATE users SET role = 'admin' WHERE id = ?").run(existing.id);
+        return;
+    }
+
+    const password = process.env.ADMIN_PASSWORD;
+    const passwordError = validatePassword(password);
+
+    if (passwordError) {
+        throw new Error(
+            `ADMIN_PASSWORD in server/.env is required to create the admin account: ${passwordError}`
+        );
+    }
+
+    db.prepare(`
+        INSERT INTO users (email, nickname, passwordHash, role)
+        VALUES (?, ?, ?, 'admin')
+    `).run(email, ADMIN_NICKNAME, bcrypt.hashSync(password, 12));
+
+    console.log(`Created administrator account "${ADMIN_NICKNAME}" (${email})`);
+}
+
+seedAdmin();
 
 module.exports = db;
