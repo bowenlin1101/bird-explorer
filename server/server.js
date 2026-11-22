@@ -2,6 +2,7 @@
 // CONFIGURATION & DATA
 // ============================================================================
 
+require("dotenv").config();
 const express = require("express");
 const fs = require("fs");
 const path = require("path");
@@ -9,8 +10,8 @@ const { randomUUID } = require("crypto");
 const authRoutes = require("./routes/auth");
 const authenticateToken = require("./middleware/authenticateToken");
 const cookieParser = require("cookie-parser");
+const adminRoutes = require("./routes/admin");
 require("./db/database");
-require("dotenv").config();
 
 
 const app = express();
@@ -52,6 +53,7 @@ app.use(cookieParser());
 app.use(express.json());
 
 app.use("/api/auth", authRoutes);
+app.use("/api/admin", adminRoutes);
 
 // ============================================================================
 // VALIDATION & UTILITIES

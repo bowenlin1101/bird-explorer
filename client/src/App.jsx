@@ -6,6 +6,7 @@ import BirdDetailsModal from "./components/BirdDetailsModal";
 import AuthPanel from "./components/AuthPanel";
 import AddToListModal from "./components/AddToListModal";
 import MyLists from "./components/MyLists";
+import AdminPanel from "./components/AdminPanel";
 
 function App() {
     const [currentUser, setCurrentUser] = useState(null);
@@ -21,6 +22,8 @@ function App() {
     const [selectedBirdId, setSelectedBirdId] = useState(null);
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(false);
+
+    const isAdmin = currentUser?.role === "admin";
 
     useEffect(() => {
         async function checkLogin() {
@@ -107,6 +110,7 @@ function App() {
             });
     
             setCurrentUser(null);
+            setActivePage("birds");
         } catch (error) {
             console.error("Logout failed:", error);
         }
@@ -151,11 +155,27 @@ function App() {
                     >
                         Lists
                     </button>
+
+                    {isAdmin && (
+                        <button
+                            type="button"
+                            className={activePage === "admin" ? "nav-button active" : "nav-button"}
+                            onClick={() => setActivePage("admin")}
+                        >
+                            Admin
+                        </button>
+                    )}
                 </nav>
 
                 <div className="header-auth">
                     {currentUser ? (
                         <div className="user-controls">
+                            {/* Always-visible indicator of site maintenance privilege */}
+                            {isAdmin && (
+                                <span className="admin-badge" title="You have site maintenance privileges">
+                                    🛡 Site Admin
+                                </span>
+                            )}
                             <span>Logged in as {currentUser.nickname}</span>
                             <button onClick={handleLogout} className="logout-button">Log Out</button>
                         </div>
@@ -259,6 +279,8 @@ function App() {
                         />
                     )}
                 </>
+            ) : activePage === "admin" && isAdmin ? (
+                <AdminPanel />
             ) : (
                 currentUser ? <MyLists currentUser={currentUser} /> : <p>Please log in to view your lists.</p>
             )}
