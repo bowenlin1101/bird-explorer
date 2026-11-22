@@ -8,6 +8,7 @@ const path = require("path");
 const { randomUUID } = require("crypto");
 const authRoutes = require("./routes/auth");
 require("./db/database");
+require("dotenv").config();
 
 
 const app = express();

@@ -102,4 +102,45 @@ router.post("/register", async (req, res) => {
     }
 });
 
+const jwt = require("jsonwebtoken");
+
+router.post("/login", (req, res) => {
+  const { email, password } = req.body;
+
+  if (
+    typeof email !== "string" ||
+    typeof password !== "string" ||
+    !email.trim() ||
+    !password
+  ) {
+    return res.status(400).json({ error: "Email and password are required." });
+  }
+
+  const user = db.prepare(`
+    SELECT id, email, nickname, passwordHash, role
+    FROM users
+    WHERE email = ?
+  `).get(email.trim().toLowerCase());
+
+  if (!user || !bcrypt.compareSync(password, user.passwordHash)) {
+    return res.status(401).json({ error: "Invalid email or password." });
+  }
+
+  const token = jwt.sign(
+    { sub: user.id, role: user.role },
+    process.env.JWT_SECRET,
+    { expiresIn: "1h" }
+  );
+
+  res.json({
+    token,
+    user: {
+      id: user.id,
+      email: user.email,
+      nickname: user.nickname,
+      role: user.role
+    }
+  });
+});
+
 module.exports = router;
