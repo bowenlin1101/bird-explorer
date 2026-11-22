@@ -523,48 +523,53 @@ app.delete("/api/lists/:id", authenticateToken, (req, res) => {
         handleSaveError(res, error, "Failed to delete list");
     }
 });
-
-
 // ============================================================================
 // COMMENTS - CREATION
 // ============================================================================
 
-app.post("/api/lists/:id/comments", (req, res) => {
+app.post("/api/lists/:id/comments", authenticateToken, (req, res) => {
     const index = getListIndex(req, res);
     if (index === -1) return;
 
-    const { author, text } = req.body ?? {};
+    const list = lists[index];
 
-    const trimmedAuthor = sanitizeText(author, LIMITS.author);
-    const trimmedText = sanitizeText(text, LIMITS.comment);
-
-    if (!trimmedAuthor) {
-        return sendError(res, 400, "Author must be a non-empty string");
+    // Only the owner can access a private list.
+    if (list.private && String(list.ownerId) !== String(req.user.sub)) {
+        return sendError(res, 403, "You do not have permission to comment on this list");
     }
 
-    if (!trimmedText) {
+    const text = sanitizeText(req.body?.text, LIMITS.comment);
+
+    if (!text) {
         return sendError(res, 400, "Comment must be a non-empty string");
+    }
+
+    const user = require("./db/database").prepare(`
+        SELECT id, nickname
+        FROM users
+        WHERE id = ?
+    `).get(req.user.sub);
+
+    if (!user) {
+        return sendError(res, 401, "User not found");
     }
 
     const newComment = {
         id: randomUUID(),
-        author: trimmedAuthor,
-        text: trimmedText,
+        userId: String(user.id),
+        author: user.nickname,
+        text,
         createdAt: new Date().toISOString()
     };
 
-    const list = lists[index];
-
     const updatedList = {
         ...list,
-        comments: [...list.comments, newComment],
-        modifiedAt: new Date().toISOString()
+        comments: [...(list.comments ?? []), newComment]
     };
 
     try {
         updateList(index, updatedList);
         res.status(201).json(newComment);
-
     } catch (error) {
         handleSaveError(res, error, "Failed to save comment");
     }
@@ -575,57 +580,125 @@ app.post("/api/lists/:id/comments", (req, res) => {
 // COMMENTS - EDITING
 // ============================================================================
 
-app.patch("/api/lists/:listId/comments/:commentId", (req, res) => {
-    const listIndex = getListIndex(req, res, "listId");
-    if (listIndex === -1) return;
+app.patch(
+    "/api/lists/:listId/comments/:commentId",
+    authenticateToken,
+    (req, res) => {
+        const listIndex = getListIndex(req, res, "listId");
+        if (listIndex === -1) return;
 
-    const list = lists[listIndex];
+        const list = lists[listIndex];
 
-    const commentIndex = list.comments.findIndex(
-        comment => comment.id === req.params.commentId
-    );
+        if (list.private && String(list.ownerId) !== String(req.user.sub)) {
+            return sendError(res, 403, "You do not have permission to access this list");
+        }
 
-    if (commentIndex === -1) {
-        return sendError(res, 404, "Comment not found");
+        const comments = list.comments ?? [];
+        const commentIndex = comments.findIndex(
+            comment => comment.id === req.params.commentId
+        );
+
+        if (commentIndex === -1) {
+            return sendError(res, 404, "Comment not found");
+        }
+
+        const comment = comments[commentIndex];
+
+        if (String(comment.userId) !== String(req.user.sub)) {
+            return sendError(res, 403, "You can only edit your own comments");
+        }
+
+        const text = sanitizeText(req.body?.text, LIMITS.comment);
+
+        if (!text) {
+            return sendError(res, 400, "Comment must be a non-empty string");
+        }
+
+        const updatedComments = [...comments];
+        updatedComments[commentIndex] = {
+            ...comment,
+            text
+        };
+
+        try {
+            updateList(listIndex, {
+                ...list,
+                comments: updatedComments
+            });
+
+            res.json(updatedComments[commentIndex]);
+        } catch (error) {
+            handleSaveError(res, error, "Failed to update comment");
+        }
     }
+);
 
-    const text = sanitizeText(req.body?.text, LIMITS.comment);
 
-    if (!text) {
-        return sendError(res, 400, "Comment must be a non-empty string");
+// ============================================================================
+// COMMENTS - DELETION
+// ============================================================================
+
+app.delete(
+    "/api/lists/:listId/comments/:commentId",
+    authenticateToken,
+    (req, res) => {
+        const listIndex = getListIndex(req, res, "listId");
+        if (listIndex === -1) return;
+
+        const list = lists[listIndex];
+
+        if (list.private && String(list.ownerId) !== String(req.user.sub)) {
+            return sendError(res, 403, "You do not have permission to access this list");
+        }
+
+        const comments = list.comments ?? [];
+        const comment = comments.find(
+            item => item.id === req.params.commentId
+        );
+
+        if (!comment) {
+            return sendError(res, 404, "Comment not found");
+        }
+
+        const isCommentAuthor =
+            String(comment.userId) === String(req.user.sub);
+
+        const isListOwner =
+            String(list.ownerId) === String(req.user.sub);
+
+        if (!isCommentAuthor && !isListOwner) {
+            return sendError(res, 403, "You cannot delete this comment");
+        }
+
+        try {
+            updateList(listIndex, {
+                ...list,
+                comments: comments.filter(
+                    item => item.id !== req.params.commentId
+                )
+            });
+
+            res.status(204).end();
+        } catch (error) {
+            handleSaveError(res, error, "Failed to delete comment");
+        }
     }
-
-    const updatedComments = [...list.comments];
-
-    // Replace the comment at the matching index.
-    updatedComments[commentIndex] = {
-        ...updatedComments[commentIndex],
-        text
-    };
-
-    const updatedList = {
-        ...list,
-        comments: updatedComments,
-        modifiedAt: new Date().toISOString()
-    };
-
-    try {
-        updateList(listIndex, updatedList);
-        res.json(updatedComments[commentIndex]);
-
-    } catch (error) {
-        handleSaveError(res, error, "Failed to update comment");
-    }
-});
+);
 
 
 // ============================================================================
 // RATINGS
 // ============================================================================
 
-app.post("/api/lists/:id/ratings", (req, res) => {
+app.post("/api/lists/:id/ratings", authenticateToken, (req, res) => {
     const index = getListIndex(req, res);
     if (index === -1) return;
+
+    const list = lists[index];
+
+    if (list.private && String(list.ownerId) !== String(req.user.sub)) {
+        return sendError(res, 403, "You do not have permission to rate this list");
+    }
 
     const rating = req.body?.rating;
 
@@ -633,47 +706,60 @@ app.post("/api/lists/:id/ratings", (req, res) => {
         return sendError(res, 400, "Rating must be an integer between 1 and 5");
     }
 
-    const list = lists[index];
+    const ratings = list.ratings ?? [];
+    const userId = String(req.user.sub);
 
-    const updatedList = {
-        ...list,
-        ratings: [...list.ratings, rating],
-        modifiedAt: new Date().toISOString()
-    };
+    // Replace this user's existing rating, or add a new one.
+    const updatedRatings = [
+        ...ratings.filter(item => String(item.userId) !== userId),
+        {
+            userId,
+            rating
+        }
+    ];
 
     try {
-        updateList(index, updatedList);
+        updateList(index, {
+            ...list,
+            ratings: updatedRatings
+        });
 
         res.status(201).json({
             message: "Rating submitted successfully",
-            ratings: updatedList.ratings
+            ratings: updatedRatings
         });
-
     } catch (error) {
         handleSaveError(res, error, "Failed to save rating");
     }
 });
 
-
 // ============================================================================
 // LIST PRIVACY
 // ============================================================================
 
-app.patch("/api/lists/:id/privacy", authenticateToken, (req, res) => {    const index = getListIndex(req, res);
-    if (lists[index].ownerId !== req.user.sub) {
-        return sendError(res, 403, "You do not have permission to change this list's privacy");
-    }
-    
+app.patch("/api/lists/:id/privacy", authenticateToken, (req, res) => {
+    const index = getListIndex(req, res);
     if (index === -1) return;
+
+    const list = lists[index];
+
+    // Only the owner can change privacy.
+    if (list.ownerId !== req.user.sub) {
+        return sendError(
+            res,
+            403,
+            "You do not have permission to change this list's privacy"
+        );
+    }
 
     const isPrivate = req.body?.private;
 
     if (typeof isPrivate !== "boolean") {
-        return sendError(res, 400, "Private must be a boolean (true or false)");
+        return sendError(res, 400, "Private must be true or false");
     }
 
     const updatedList = {
-        ...lists[index],
+        ...list,
         private: isPrivate,
         modifiedAt: new Date().toISOString()
     };
@@ -686,7 +772,6 @@ app.patch("/api/lists/:id/privacy", authenticateToken, (req, res) => {    const 
         handleSaveError(res, error, "Failed to update list privacy");
     }
 });
-
 
 // ============================================================================
 // API ERROR HANDLING

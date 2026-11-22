@@ -79,6 +79,13 @@ router.post("/register", async (req, res) => {
             VALUES (?, ?, ?)
         `).run(normalizedEmail, trimmedNickname, passwordHash);
 
+        // Retrieve newly created user
+        const user = db.prepare(`
+            SELECT id, email, nickname, role
+            FROM users
+            WHERE id = ?
+        `).get(result.lastInsertRowid);
+
         const token = jwt.sign(
             { sub: user.id, role: user.role },
             process.env.JWT_SECRET,

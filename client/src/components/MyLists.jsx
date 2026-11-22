@@ -4,6 +4,7 @@ function MyLists({ currentUser }) {
     const [lists, setLists] = useState([]);
     const [activeList, setActiveList] = useState(null);
     const [selectedBirdIds, setSelectedBirdIds] = useState([]);
+    const [commentText, setCommentText] = useState("");
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
@@ -207,6 +208,148 @@ function MyLists({ currentUser }) {
         }
     }
 
+    async function handleAddComment(e) {
+        e.preventDefault();
+    
+        const text = commentText.trim();
+        if (!text || !activeList) return;
+    
+        setSaving(true);
+        setError("");
+    
+        try {
+            const response = await fetch(`/api/lists/${activeList.id}/comments`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                credentials: "include",
+                body: JSON.stringify({ text })
+            });
+    
+            const data = await response.json();
+    
+            if (!response.ok) {
+                throw new Error(data.error || "Could not add comment.");
+            }
+    
+            setActiveList((current) => ({
+                ...current,
+                comments: [...(current.comments ?? []), data]
+            }));
+            setCommentText("");
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setSaving(false);
+        }
+    }
+    
+    async function handleDeleteComment(commentId) {
+        if (!window.confirm("Delete this comment?")) return;
+    
+        setSaving(true);
+        setError("");
+    
+        try {
+            const response = await fetch(
+                `/api/lists/${activeList.id}/comments/${commentId}`,
+                {
+                    method: "DELETE",
+                    credentials: "include"
+                }
+            );
+    
+            if (!response.ok) {
+                const data = await response.json().catch(() => ({}));
+                throw new Error(data.error || "Could not delete comment.");
+            }
+    
+            setActiveList((current) => ({
+                ...current,
+                comments: (current.comments ?? []).filter(
+                    (comment) => comment.id !== commentId
+                )
+            }));
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setSaving(false);
+        }
+    }
+    
+    async function handleEditComment(comment) {
+        const text = window.prompt("Edit your comment:", comment.text);
+        if (text === null || !text.trim()) return;
+    
+        setSaving(true);
+        setError("");
+    
+        try {
+            const response = await fetch(
+                `/api/lists/${activeList.id}/comments/${comment.id}`,
+                {
+                    method: "PATCH",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    credentials: "include",
+                    body: JSON.stringify({ text: text.trim() })
+                }
+            );
+    
+            const data = await response.json();
+    
+            if (!response.ok) {
+                throw new Error(data.error || "Could not edit comment.");
+            }
+    
+            setActiveList((current) => ({
+                ...current,
+                comments: (current.comments ?? []).map((item) =>
+                    item.id === comment.id ? data : item
+                )
+            }));
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setSaving(false);
+        }
+    }
+    
+    async function handleRateList(rating) {
+        if (!activeList) return;
+    
+        setSaving(true);
+        setError("");
+    
+        try {
+            const response = await fetch(`/api/lists/${activeList.id}/ratings`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                credentials: "include",
+                body: JSON.stringify({ rating })
+            });
+    
+            const data = await response.json();
+    
+            if (!response.ok) {
+                throw new Error(data.error || "Could not submit rating.");
+            }
+    
+            setActiveList((current) => ({
+                ...current,
+                ratings: data.ratings
+            }));
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setSaving(false);
+        }
+    }
+
     if (loading) {
         return <p>Loading lists...</p>;
     }
@@ -346,6 +489,115 @@ function MyLists({ currentUser }) {
                     ) : (
                         <p>This list has no birds yet.</p>
                     )}
+
+                    <section className="list-feedback">
+                        <h2>Ratings</h2>
+
+                        {(() => {
+                            const ratings = activeList.ratings ?? [];
+                            const average = ratings.length
+                                ? ratings.reduce((sum, item) => sum + item.rating, 0) / ratings.length
+                                : 0;
+                            const myRating = ratings.find(
+                                (item) => String(item.userId) === String(currentUserId)
+                            )?.rating ?? 0;
+
+                            return (
+                                <>
+                                    <p>
+                                        {ratings.length
+                                            ? `${average.toFixed(1)} / 5 (${ratings.length} ${
+                                                ratings.length === 1 ? "rating" : "ratings"
+                                            })`
+                                            : "No ratings yet"}
+                                    </p>
+
+                                    <div className="rating-buttons" aria-label="Rate this list">
+                                        {[1, 2, 3, 4, 5].map((rating) => (
+                                            <button
+                                                key={rating}
+                                                type="button"
+                                                onClick={() => handleRateList(rating)}
+                                                disabled={saving}
+                                                aria-label={`Rate ${rating} out of 5`}
+                                                aria-pressed={myRating === rating}
+                                                className={rating <= myRating ? "rating-selected" : ""}
+                                            >
+                                                ★
+                                            </button>
+                                        ))}
+                                    </div>
+                                    <p className="feedback-hint">
+                                        Select a star to rate this list. You can change your rating later.
+                                    </p>
+                                </>
+                            );
+                        })()}
+
+                        <h2>Comments</h2>
+
+                        <form className="comment-form" onSubmit={handleAddComment}>
+                            <label htmlFor="list-comment">Add a comment</label>
+                            <textarea
+                                id="list-comment"
+                                value={commentText}
+                                onChange={(e) => setCommentText(e.target.value)}
+                                required
+                            />
+                            <button type="submit" disabled={saving || !commentText.trim()}>
+                                {saving ? "Saving..." : "Post Comment"}
+                            </button>
+                        </form>
+
+                        {(activeList.comments ?? []).length > 0 ? (
+                            <div className="comments-list">
+                                {activeList.comments.map((comment) => {
+                                    const isCommentAuthor =
+                                        String(comment.userId) === String(currentUserId);
+                                    const canDelete = isCommentAuthor || isOwner(activeList);
+
+                                    return (
+                                        <article className="comment-card" key={comment.id}>
+                                            <div className="comment-header">
+                                                <strong>{comment.author}</strong>
+                                                <time dateTime={comment.createdAt}>
+                                                    {new Date(comment.createdAt).toLocaleString()}
+                                                </time>
+                                            </div>
+
+                                            <p>{comment.text}</p>
+
+                                            {(isCommentAuthor || canDelete) && (
+                                                <div className="comment-actions">
+                                                    {isCommentAuthor && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleEditComment(comment)}
+                                                            disabled={saving}
+                                                        >
+                                                            Edit
+                                                        </button>
+                                                    )}
+
+                                                    {canDelete && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleDeleteComment(comment.id)}
+                                                            disabled={saving}
+                                                        >
+                                                            Delete
+                                                        </button>
+                                                    )}
+                                                </div>
+                                            )}
+                                        </article>
+                                    );
+                                })}
+                            </div>
+                        ) : (
+                            <p>No comments yet.</p>
+                        )}
+                    </section>
                 </div>
             ) : lists.length > 0 ? (
                 <div className="my-lists-grid">
