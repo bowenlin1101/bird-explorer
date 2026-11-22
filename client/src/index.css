@@ -1038,3 +1038,19 @@ main {
   font-weight: 600;
   cursor: pointer;
 }
+
+/* ===== Start page ===== */
+.about {
+  max-width: 800px;
+  line-height: 1.5;
+}
+
+.link-button {
+  background: none;
+  border: none;
+  padding: 0;
+  color: #1f6f3f;
+  text-decoration: underline;
+  font: inherit;
+  cursor: pointer;
+}
