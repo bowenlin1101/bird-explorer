@@ -1,147 +1,122 @@
 import { useState } from "react";
+import { apiRequest } from "../api";
+import {
+    EMAIL_MAX_LENGTH,
+    NICKNAME_MAX_LENGTH,
+    PASSWORD_MAX_LENGTH,
+    PASSWORD_MIN_LENGTH
+} from "../limits";
 
+// Login / new account modal. Required fields and the email format are
+// checked by the browser first, then again by the server.
 function AuthPanel({ onAuthenticated, onClose }) {
-  const [mode, setMode] = useState("login");
-  const [email, setEmail] = useState("");
-  const [nickname, setNickname] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
+    const [mode, setMode] = useState("login");
+    const [email, setEmail] = useState("");
+    const [nickname, setNickname] = useState("");
+    const [password, setPassword] = useState("");
+    const [error, setError] = useState("");
+    const [loading, setLoading] = useState(false);
 
-  async function handleSubmit(event) {
-    event.preventDefault();
-    setError("");
-    setLoading(true);
+    const registering = mode === "register";
 
-    try {
-      if (mode === "register") {
-        const registerResponse = await fetch("/api/auth/register", {
-            method: "POST",
-            credentials: "include",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({ email, nickname, password })
-        });
+    async function handleSubmit(event) {
+        event.preventDefault();
+        setError("");
+        setLoading(true);
 
-        const registerResult = await registerResponse.json();
+        try {
+            // Registering also logs the new user in.
+            const result = registering
+                ? await apiRequest("/auth/register", {
+                    method: "POST",
+                    body: { email, nickname, password }
+                })
+                : await apiRequest("/auth/login", {
+                    method: "POST",
+                    body: { email, password }
+                });
 
-        if (!registerResponse.ok) {
-          throw new Error(registerResult.error || "Registration failed");
+            onAuthenticated(result.user);
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setLoading(false);
         }
-      }
-
-        const loginResponse = await fetch("/api/auth/login", {
-            method: "POST",
-            credentials: "include",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                email,
-                password
-            })
-        });
-
-      const loginResult = await loginResponse.json();
-
-      if (!loginResponse.ok) {
-        throw new Error(loginResult.error || "Login failed");
-      }
-
-      onAuthenticated(loginResult.user);
-    } catch (error) {
-      setError(error.message);
-    } finally {
-      setLoading(false);
     }
-  }
 
-  return (
-    <div
-        className="auth-modal-backdrop"
-        onClick={event => {
-            if (event.target === event.currentTarget) {
-                onClose();
-            }
-        }}
-    >
-        <section
-            className="auth-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="auth-modal-title"
+    return (
+        <div
+            className="auth-modal-backdrop"
+            onClick={event => {
+                if (event.target === event.currentTarget) onClose();
+            }}
         >
-            <button
-                className="auth-modal-close"
-                type="button"
-                onClick={onClose}
-                aria-label="Close login modal"
-            >
-                &times;
-            </button>
+            <section className="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+                <button className="auth-modal-close" type="button" onClick={onClose} aria-label="Close login modal">
+                    &times;
+                </button>
 
-            <h2 id="auth-modal-title">
-                {mode === "login" ? "Log in" : "Create an account"}
-            </h2>
+                <h2 id="auth-modal-title">{registering ? "Create an account" : "Log in"}</h2>
 
-            <form onSubmit={handleSubmit}>
-                <label>
-                    Email
-                    <input
-                        type="email"
-                        value={email}
-                        onChange={event => setEmail(event.target.value)}
-                        required
-                    />
-                </label>
+                <form onSubmit={handleSubmit}>
+                    {registering && (
+                        <label>
+                            Nickname (shown on your public lists)
+                            <input
+                                value={nickname}
+                                onChange={event => setNickname(event.target.value)}
+                                maxLength={NICKNAME_MAX_LENGTH}
+                                autoComplete="nickname"
+                                required
+                            />
+                        </label>
+                    )}
 
-                {mode === "register" && (
                     <label>
-                        Nickname
+                        Email
                         <input
-                            value={nickname}
-                            onChange={event => setNickname(event.target.value)}
+                            type="email"
+                            value={email}
+                            onChange={event => setEmail(event.target.value)}
+                            maxLength={EMAIL_MAX_LENGTH}
+                            autoComplete="email"
                             required
                         />
                     </label>
-                )}
 
-                <label>
-                    Password
-                    <input
-                        type="password"
-                        value={password}
-                        onChange={event => setPassword(event.target.value)}
-                        required
-                    />
-                </label>
+                    <label>
+                        Password{registering && ` (${PASSWORD_MIN_LENGTH}+ characters)`}
+                        <input
+                            type="password"
+                            value={password}
+                            onChange={event => setPassword(event.target.value)}
+                            minLength={registering ? PASSWORD_MIN_LENGTH : undefined}
+                            maxLength={PASSWORD_MAX_LENGTH}
+                            autoComplete={registering ? "new-password" : "current-password"}
+                            required
+                        />
+                    </label>
 
-                {error && <p role="alert">{error}</p>}
+                    {error && <p className="form-error" role="alert">{error}</p>}
 
-                <button type="submit" disabled={loading}>
-                    {loading
-                        ? "Please wait..."
-                        : mode === "login"
-                            ? "Log in"
-                            : "Register"}
+                    <button type="submit" disabled={loading}>
+                        {loading ? "Please wait..." : registering ? "Create account" : "Log in"}
+                    </button>
+                </form>
+
+                <button
+                    type="button"
+                    className="auth-switch-button"
+                    onClick={() => {
+                        setMode(registering ? "login" : "register");
+                        setError("");
+                    }}
+                >
+                    {registering ? "Already have an account? Log in" : "Create new account"}
                 </button>
-            </form>
-
-            <button
-                type="button"
-                onClick={() => {
-                    setMode(mode === "login" ? "register" : "login");
-                    setError("");
-                }}
-            >
-                {mode === "login"
-                    ? "Need an account? Register"
-                    : "Already have an account? Log in"}
-            </button>
-        </section>
-    </div>
-  );
+            </section>
+        </div>
+    );
 }
 
 export default AuthPanel;

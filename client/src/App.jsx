@@ -8,11 +8,13 @@ import AddToListModal from "./components/AddToListModal";
 import MyLists from "./components/MyLists";
 import AdminPanel from "./components/AdminPanel";
 import PublicLists from "./components/PublicLists";
+import ChangePasswordModal from "./components/ChangePasswordModal";
 
 function App() {
     const [currentUser, setCurrentUser] = useState(null);
     const [authLoading, setAuthLoading] = useState(true);
     const [showAuthModal, setShowAuthModal] = useState(false);
+    const [showPasswordModal, setShowPasswordModal] = useState(false);
     const [activePage, setActivePage] = useState("birds");
     const [birdsToDisplay, setBirdsToDisplay] = useState([]);
     const [selectedBirdIds, setSelectedBirdIds] = useState([]);
@@ -112,6 +114,7 @@ function App() {
             });
     
             setCurrentUser(null);
+            setShowPasswordModal(false);
             setActivePage("birds");
             setSelectedBirdIds([]);
         } catch (error) {
@@ -180,6 +183,11 @@ function App() {
                                 </span>
                             )}
                             <span>Logged in as {currentUser.nickname}</span>
+                            {currentUser.hasPassword && (
+                                <button type="button" onClick={() => setShowPasswordModal(true)} className="logout-button">
+                                    Change password
+                                </button>
+                            )}
                             <button onClick={handleLogout} className="logout-button">Log Out</button>
                         </div>
                     ) : (
@@ -195,6 +203,10 @@ function App() {
             </header>
             <main>
                 
+
+            {showPasswordModal && currentUser && (
+                <ChangePasswordModal onClose={() => setShowPasswordModal(false)} />
+            )}
 
             {showAuthModal && !currentUser && (
                 <AuthPanel
