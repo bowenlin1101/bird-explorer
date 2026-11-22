@@ -447,6 +447,115 @@ main {
   color: #627064;
 }
 
+/* List header */
+.list-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+/* Remove bird button */
+.remove-bird-button {
+  margin-top: 1rem;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid #c62828;
+  border-radius: 6px;
+  background: white;
+  color: #c62828;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.remove-bird-button:hover:not(:disabled) {
+  background: #ffebee;
+}
+
+/* Delete list button */
+.delete-list-button {
+  padding: 0.65rem 1rem;
+  border: none;
+  border-radius: 7px;
+  background: #c62828;
+  color: white;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.delete-list-button:hover:not(:disabled) {
+  background: #a51d1d;
+}
+
+.remove-bird-button:disabled,
+.delete-list-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.list-bird {
+  padding: 1.25rem;
+  border: 2px solid #d5dfd0;
+  border-radius: 10px;
+  background: #fafff8;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.list-bird:hover {
+  border-color: #81a987;
+}
+
+.list-bird.selected {
+  border-color: #2e7d32;
+  background: #eaf5e9;
+}
+
+.list-bird:focus-visible {
+  outline: 3px solid rgba(46, 125, 50, 0.3);
+  outline-offset: 3px;
+}
+
+.selection-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 1.5rem 0;
+  padding: 1rem;
+  border-radius: 8px;
+  background: #f1f6ef;
+}
+
+.selection-toolbar span {
+  font-weight: 600;
+  color: #275b37;
+  margin-right: auto;
+}
+
+.selection-toolbar button {
+  padding: 0.55rem 0.9rem;
+  border: 1px solid #cbd8c8;
+  border-radius: 6px;
+  background: white;
+  cursor: pointer;
+  font: inherit;
+}
+
+.selection-toolbar .delete-selected-button {
+  border: none;
+  background: #c62828;
+  color: white;
+  font-weight: 600;
+}
+
+.selection-toolbar .delete-selected-button:disabled {
+  background: #aaa;
+  cursor: not-allowed;
+}
+
 /* Top bar */
 .app-header {
   display: flex;
@@ -585,5 +694,9 @@ main {
 
   .list-details {
       padding: 1.25rem;
+  }
+
+  .list-header {
+    flex-direction: column;
   }
 }

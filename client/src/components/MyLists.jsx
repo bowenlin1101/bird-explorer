@@ -3,7 +3,9 @@ import { useEffect, useState } from "react";
 function MyLists() {
     const [lists, setLists] = useState([]);
     const [activeList, setActiveList] = useState(null);
+    const [selectedBirdIds, setSelectedBirdIds] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
 
     useEffect(() => {
@@ -32,6 +34,7 @@ function MyLists() {
 
     async function handleOpenList(listId) {
         setError("");
+        setSelectedBirdIds([]);
 
         try {
             const response = await fetch(`/api/lists/${listId}`, {
@@ -50,6 +53,106 @@ function MyLists() {
         }
     }
 
+    function handleToggleSelect(birdId) {
+        setSelectedBirdIds((current) =>
+            current.some((id) => String(id) === String(birdId))
+                ? current.filter((id) => String(id) !== String(birdId))
+                : [...current, birdId]
+        );
+    }
+
+    function handleSelectAll() {
+        const allBirdIds = activeList.birds.map((item) =>
+            Array.isArray(item) ? item[0] : item.id
+        );
+
+        setSelectedBirdIds(allBirdIds);
+    }
+
+    function handleUnselectAll() {
+        setSelectedBirdIds([]);
+    }
+
+    async function handleDeleteSelected() {
+        if (selectedBirdIds.length === 0) return;
+
+        const confirmed = window.confirm(
+            `Remove ${selectedBirdIds.length} selected birds from this list?`
+        );
+
+        if (!confirmed) return;
+
+        setSaving(true);
+        setError("");
+
+        try {
+            const response = await fetch(`/api/lists/${activeList.id}`, {
+                method: "PATCH",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                credentials: "include",
+                body: JSON.stringify({
+                    removeBirdIds: selectedBirdIds
+                })
+            });
+
+            if (!response.ok) {
+                const data = await response.json().catch(() => ({}));
+                throw new Error(data.error || "Could not remove selected birds.");
+            }
+
+            setActiveList((current) => ({
+                ...current,
+                birds: current.birds.filter((item) => {
+                    const birdId = Array.isArray(item) ? item[0] : item.id;
+
+                    return !selectedBirdIds.some(
+                        (id) => String(id) === String(birdId)
+                    );
+                })
+            }));
+
+            setSelectedBirdIds([]);
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    async function handleDeleteList() {
+        if (!window.confirm("Are you sure you want to delete this list?")) {
+            return;
+        }
+
+        setSaving(true);
+        setError("");
+
+        try {
+            const response = await fetch(`/api/lists/${activeList.id}`, {
+                method: "DELETE",
+                credentials: "include"
+            });
+
+            if (!response.ok) {
+                const data = await response.json().catch(() => ({}));
+                throw new Error(data.error || "Could not delete this list.");
+            }
+
+            setLists((current) =>
+                current.filter((list) => list.id !== activeList.id)
+            );
+
+            setActiveList(null);
+            setSelectedBirdIds([]);
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setSaving(false);
+        }
+    }
+
     if (loading) {
         return <p>Loading lists...</p>;
     }
@@ -65,22 +168,87 @@ function MyLists() {
                     <button
                         type="button"
                         className="back-button"
-                        onClick={() => setActiveList(null)}
+                        onClick={() => {
+                            setActiveList(null);
+                            setSelectedBirdIds([]);
+                            setError("");
+                        }}
                     >
                         ← Back to My Lists
                     </button>
 
-                    <h2>{activeList.name}</h2>
-                    {activeList.description && <p>{activeList.description}</p>}
+                    <div className="list-header">
+                        <div>
+                            <h2>{activeList.name}</h2>
+                            {activeList.description && <p>{activeList.description}</p>}
+                            <p>{activeList.birds?.length || 0} birds</p>
+                        </div>
 
-                    {activeList.birds?.length ? (
+                        <button
+                            type="button"
+                            className="delete-list-button"
+                            onClick={handleDeleteList}
+                            disabled={saving}
+                        >
+                            Delete List
+                        </button>
+                    </div>
+
+                    {activeList.birds?.length > 0 && (
+                        <div className="selection-toolbar">
+                            <span>
+                                {selectedBirdIds.length} birds selected
+                            </span>
+
+                            <button
+                                type="button"
+                                onClick={handleSelectAll}
+                            >
+                                Select All
+                            </button>
+
+                            <button
+                                type="button"
+                                onClick={handleUnselectAll}
+                            >
+                                Unselect All
+                            </button>
+
+                            <button
+                                type="button"
+                                className="delete-selected-button"
+                                onClick={handleDeleteSelected}
+                                disabled={selectedBirdIds.length === 0 || saving}
+                            >
+                                {saving ? "Deleting..." : "Delete Selected"}
+                            </button>
+                        </div>
+                    )}
+
+                    {activeList.birds?.length > 0 ? (
                         <div className="list-birds">
                             {activeList.birds.map((item) => {
                                 const bird = Array.isArray(item) ? item[1] : item;
                                 const birdId = Array.isArray(item) ? item[0] : item.id;
+                                const selected = selectedBirdIds.some(
+                                    (id) => String(id) === String(birdId)
+                                );
 
                                 return (
-                                    <article className="list-bird" key={birdId}>
+                                    <article
+                                        className={`list-bird ${selected ? "selected" : ""}`}
+                                        key={birdId}
+                                        onClick={() => handleToggleSelect(birdId)}
+                                        onKeyDown={(e) => {
+                                            if (e.key === "Enter" || e.key === " ") {
+                                                e.preventDefault();
+                                                handleToggleSelect(birdId);
+                                            }
+                                        }}
+                                        role="checkbox"
+                                        aria-checked={selected}
+                                        tabIndex={0}
+                                    >
                                         <h3>{bird.English_name}</h3>
                                         <p>
                                             <em>{bird.Scientific_name}</em>
