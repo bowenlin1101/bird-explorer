@@ -3,3 +3,4 @@
 export const LIST_NAME_MAX_LENGTH = 20;
 export const LIST_DESCRIPTION_MAX_LENGTH = 500;
 export const MAX_LISTS_PER_USER = 20;
+export const REVIEW_COMMENT_MAX_LENGTH = 500;

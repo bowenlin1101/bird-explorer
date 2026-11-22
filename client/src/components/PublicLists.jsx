@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { apiRequest } from "../api";
 import ListBirdsTable from "./ListBirdsTable";
+import ListReviews from "./ListReviews";
 
 function formatRating(list) {
     return list.averageRating === null
@@ -9,8 +10,8 @@ function formatRating(list) {
 }
 
 // Start-page section: the 10 most recently modified public lists. Available
-// to everyone, logged in or not. Lists are read-only here.
-function PublicLists() {
+// to everyone, logged in or not. Logged-in users can also review a list here.
+function PublicLists({ currentUser }) {
     const [lists, setLists] = useState([]);
     const [expandedList, setExpandedList] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -70,6 +71,15 @@ function PublicLists() {
                     <p>{expandedList.description || "No description."}</p>
 
                     <ListBirdsTable birds={expandedList.birds} />
+
+                    <ListReviews
+                        list={expandedList}
+                        currentUser={currentUser}
+                        onUpdate={(changes) => {
+                            setExpandedList(current => ({ ...current, ...changes }));
+                            loadLists(); // refresh the average shown on the summaries
+                        }}
+                    />
                 </article>
             ) : lists.length === 0 ? (
                 <p>No public lists yet.</p>

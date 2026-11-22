@@ -993,3 +993,30 @@ main {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* ===== Reviews ===== */
+.review-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  max-width: 600px;
+}
+
+.review-form fieldset {
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+
+.stars {
+  color: #d97706;
+  letter-spacing: 0.1em;
+}
+
+.stars-empty {
+  color: #ccc;
+}
+
+.review-form > button[type="submit"] {
+  align-self: flex-start;
+}
