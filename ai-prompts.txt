@@ -11,3 +11,6 @@ Claude then implemented the missing requirements, one round per commit:
             server/middleware/requireAdmin.js, server/routes/admin.js, admin seeding in
             server/db/database.js, client/src/api.js, client/src/components/AdminPanel.jsx,
             admin tab and badge in client/src/App.jsx.
+  Round 2 - Public lists for unauthenticated users (req 2.d, 2.e): /api/open/lists
+            routes in server/server.js, client/src/components/PublicLists.jsx,
+            client/src/components/ListBirdsTable.jsx.

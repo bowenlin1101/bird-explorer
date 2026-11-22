@@ -906,3 +906,51 @@ main {
 .form-error {
   color: #b91c1c;
 }
+
+/* ===== Public lists & list bird tables ===== */
+.public-lists {
+  margin: 1.5rem 0;
+}
+
+.public-list-grid {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 1rem;
+}
+
+.public-list-card,
+.public-list-detail {
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  padding: 1rem;
+}
+
+.public-list-card h3,
+.public-list-card p {
+  margin: 0.25rem 0;
+  overflow-wrap: anywhere;
+}
+
+.list-meta {
+  color: #555;
+  font-size: 0.9rem;
+}
+
+.list-birds-wrapper {
+  overflow-x: auto;
+}
+
+.list-birds-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.list-birds-table th,
+.list-birds-table td {
+  text-align: left;
+  padding: 0.4rem;
+  border-bottom: 1px solid #ddd;
+}
