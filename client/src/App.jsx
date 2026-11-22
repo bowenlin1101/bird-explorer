@@ -8,6 +8,7 @@ import AuthPanel from "./components/AuthPanel";
 function App() {
     const [currentUser, setCurrentUser] = useState(null);
     const [authLoading, setAuthLoading] = useState(true);
+    const [showAuthModal, setShowAuthModal] = useState(false);
     const [birdsToDisplay, setBirdsToDisplay] = useState([]);
     const [filters, setFilters] = useState({});
     const [page, setPage] = useState(1);
@@ -90,8 +91,9 @@ function App() {
 
     function handleAuthenticated(user) {
         setCurrentUser(user);
+        setShowAuthModal(false);
     }
-
+    
     async function handleLogout() {
         try {
             await fetch("/api/auth/logout", {
@@ -109,16 +111,27 @@ function App() {
 
     return (
         <main>
+        <header className="app-header">
         <h1>Bird Explorer</h1>
 
         {currentUser ? (
-            <section>
-                <p>Logged in as {currentUser.nickname}</p>
+            <div className="user-controls">
+                <span>Logged in as {currentUser.nickname}</span>
                 <button onClick={handleLogout}>Log Out</button>
-            </section>
-            ) : (
-            <AuthPanel onAuthenticated={handleAuthenticated} />
+            </div>
+        ) : (
+            <button onClick={() => setShowAuthModal(true)}>
+                Log In
+            </button>
         )}
+    </header>
+
+    {showAuthModal && !currentUser && (
+        <AuthPanel
+            onAuthenticated={handleAuthenticated}
+            onClose={() => setShowAuthModal(false)}
+        />
+    )}
 
         <BirdSearch onSearch={handleSearch} />
 
