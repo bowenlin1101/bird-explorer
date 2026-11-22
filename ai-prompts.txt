@@ -21,3 +21,6 @@ Claude then implemented the missing requirements, one round per commit:
   Round 4 - Reviews with rating and optional comment (req 3.f): /api/lists/:id/reviews
             routes in server/server.js, client/src/components/ListReviews.jsx, used in
             MyLists.jsx and PublicLists.jsx.
+  Round 5 - Change password and auth cleanup (req 1.a.v, 1.c, 1.d): POST /api/auth/password,
+            server/utils/session.js, rewritten server/routes/auth.js,
+            client/src/components/ChangePasswordModal.jsx, rewritten AuthPanel.jsx.

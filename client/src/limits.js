@@ -4,3 +4,9 @@ export const LIST_NAME_MAX_LENGTH = 20;
 export const LIST_DESCRIPTION_MAX_LENGTH = 500;
 export const MAX_LISTS_PER_USER = 20;
 export const REVIEW_COMMENT_MAX_LENGTH = 500;
+
+// Account limits, matching server/utils/validation.js.
+export const EMAIL_MAX_LENGTH = 254;
+export const NICKNAME_MAX_LENGTH = 20;
+export const PASSWORD_MIN_LENGTH = 8;
+export const PASSWORD_MAX_LENGTH = 72;

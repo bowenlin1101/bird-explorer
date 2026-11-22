@@ -1,7 +1,13 @@
+// ============================================================================
+// AUTHENTICATION ROUTES (/api/auth)
+// Local accounts: register, log in, log out, current user, change password.
+// ============================================================================
+
 const express = require("express");
 const bcrypt = require("bcrypt");
 const db = require("../db/database");
 const authenticateToken = require("../middleware/authenticateToken");
+const { publicUser, issueSession, clearSession } = require("../utils/session");
 const {
     normalizeEmail,
     validateEmail,
@@ -13,11 +19,13 @@ const router = express.Router();
 
 const SALT_ROUNDS = 12;
 
+const findUserByEmail = db.prepare("SELECT * FROM users WHERE email = ?");
+const findUserById = db.prepare("SELECT * FROM users WHERE id = ?");
+
 // POST /api/auth/register
 router.post("/register", async (req, res) => {
     const { email, nickname, password } = req.body ?? {};
 
-    // Validate parameter types
     if (
         typeof email !== "string" ||
         typeof nickname !== "string" ||
@@ -42,54 +50,24 @@ router.post("/register", async (req, res) => {
     }
 
     try {
-        // Check for an existing account
-        const existingUser = db.prepare(
-            "SELECT id FROM users WHERE email = ?"
-        ).get(normalizedEmail);
-
-        if (existingUser) {
+        if (findUserByEmail.get(normalizedEmail)) {
             return res.status(409).json({
-                error: "An account with this email already exists"
+                error: "An account with this email already exists. Log in instead, or use a different email."
             });
         }
 
-        // Hash password
+        // bcrypt generates a random salt and stores it inside the hash.
         const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
 
-        // Insert user into database
         const result = db.prepare(`
             INSERT INTO users (email, nickname, passwordHash)
             VALUES (?, ?, ?)
         `).run(normalizedEmail, trimmedNickname, passwordHash);
 
-        // Retrieve newly created user
-        const user = db.prepare(`
-            SELECT id, email, nickname, role
-            FROM users
-            WHERE id = ?
-        `).get(result.lastInsertRowid);
+        const user = findUserById.get(result.lastInsertRowid);
 
-        const token = jwt.sign(
-            { sub: user.id, role: user.role },
-            process.env.JWT_SECRET,
-            { expiresIn: "1h" }
-        );
-        
-        res.cookie("token", token, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === "production",
-            sameSite: "strict",
-            maxAge: 60 * 60 * 1000
-        });
-        
-        res.status(201).json({
-            user: {
-                id: user.id,
-                email: user.email,
-                nickname: user.nickname,
-                role: user.role
-            }
-        });
+        issueSession(res, user);
+        res.status(201).json({ user: publicUser(user) });
 
     } catch (error) {
         // Handle concurrent attempts to register the same email.
@@ -100,82 +78,89 @@ router.post("/register", async (req, res) => {
         }
 
         console.error("Registration failed:", error);
+        return res.status(500).json({ error: "Failed to register user" });
+    }
+});
 
-        return res.status(500).json({
-            error: "Failed to register user"
+// POST /api/auth/login
+router.post("/login", async (req, res) => {
+    const { email, password } = req.body ?? {};
+
+    if (typeof email !== "string" || !email.trim()) {
+        return res.status(400).json({ error: "Email is required" });
+    }
+
+    if (typeof password !== "string" || !password) {
+        return res.status(400).json({ error: "Password is required" });
+    }
+
+    const user = findUserByEmail.get(normalizeEmail(email));
+
+    // Accounts without a password hash (e.g. third-party logins) can never
+    // log in with a password. The same message is used for an unknown email
+    // and a wrong password so attackers cannot discover which emails exist.
+    if (!user || !user.passwordHash || !(await bcrypt.compare(password, user.passwordHash))) {
+        return res.status(401).json({ error: "Login failed: invalid email or password" });
+    }
+
+    issueSession(res, user);
+    res.json({ user: publicUser(user) });
+});
+
+// GET /api/auth/me - the logged-in user, used to restore a session.
+router.get("/me", authenticateToken, (req, res) => {
+    const user = findUserById.get(req.user.sub);
+
+    if (!user) {
+        return res.status(404).json({ error: "User not found" });
+    }
+
+    res.json({ user: publicUser(user) });
+});
+
+// POST /api/auth/password - change password after verifying the current one.
+router.post("/password", authenticateToken, async (req, res) => {
+    const { currentPassword, newPassword } = req.body ?? {};
+
+    const user = findUserById.get(req.user.sub);
+
+    if (!user) {
+        return res.status(404).json({ error: "User not found" });
+    }
+
+    if (!user.passwordHash) {
+        return res.status(400).json({
+            error: "This account signs in with a third-party service and has no password to change"
         });
     }
-});
 
-const jwt = require("jsonwebtoken");
-
-router.post("/login", (req, res) => {
-  const { email, password } = req.body;
-
-  if (
-    typeof email !== "string" ||
-    typeof password !== "string" ||
-    !email.trim() ||
-    !password
-  ) {
-    return res.status(400).json({ error: "Email and password are required." });
-  }
-
-  const user = db.prepare(`
-    SELECT id, email, nickname, passwordHash, role
-    FROM users
-    WHERE email = ?
-  `).get(email.trim().toLowerCase());
-
-  // Accounts without a password hash can never log in with a password.
-  if (!user || !user.passwordHash || !bcrypt.compareSync(password, user.passwordHash)) {
-    return res.status(401).json({ error: "Invalid email or password." });
-  }
-
-    const token = jwt.sign(
-        { sub: user.id, role: user.role },
-        process.env.JWT_SECRET,
-        { expiresIn: "1h" }
-    );
-
-    res.cookie("token", token, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "strict",
-        maxAge: 60 * 60 * 1000
-    });
-
-    res.json({
-        user: {
-            id: user.id,
-            email: user.email,
-            nickname: user.nickname,
-            role: user.role
-        }
-    });
-});
-
-router.get("/me", authenticateToken, (req, res) => {
-    const user = db.prepare(`
-      SELECT id, email, nickname, role
-      FROM users
-      WHERE id = ?
-    `).get(req.user.sub);
-  
-    if (!user) {
-      return res.status(404).json({ error: "User not found." });
+    if (typeof currentPassword !== "string" || !currentPassword) {
+        return res.status(400).json({ error: "Current password is required" });
     }
-  
-    res.json({ user });
+
+    if (!(await bcrypt.compare(currentPassword, user.passwordHash))) {
+        return res.status(401).json({ error: "Password not changed: the current password is incorrect" });
+    }
+
+    const passwordError = validatePassword(newPassword);
+
+    if (passwordError) {
+        return res.status(400).json({ error: `New password is invalid: ${passwordError}` });
+    }
+
+    if (newPassword === currentPassword) {
+        return res.status(400).json({ error: "The new password must be different from the current password" });
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
+    db.prepare("UPDATE users SET passwordHash = ? WHERE id = ?").run(passwordHash, user.id);
+
+    res.json({ message: "Your password was changed. Use the new password next time you log in." });
 });
 
+// POST /api/auth/logout
 router.post("/logout", (req, res) => {
-    res.clearCookie("token", {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "strict"
-    });
-
+    clearSession(res);
     res.json({ message: "Logged out successfully" });
 });
 

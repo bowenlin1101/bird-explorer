@@ -1,9 +1,6 @@
 import { useEffect, useState } from "react";
 import { apiRequest } from "../api";
-
-// Must match the server's password rules (server/utils/validation.js).
-const PASSWORD_MIN_LENGTH = 8;
-const PASSWORD_MAX_LENGTH = 72;
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "../limits";
 
 // Site maintenance panel: grant admin privilege and reset user passwords.
 // Only rendered for admins; the server enforces the same check on every route.
