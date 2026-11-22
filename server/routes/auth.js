@@ -79,12 +79,26 @@ router.post("/register", async (req, res) => {
             VALUES (?, ?, ?)
         `).run(normalizedEmail, trimmedNickname, passwordHash);
 
-        // Return user information
-        return res.status(201).json({
-            id: Number(result.lastInsertRowid),
-            email: normalizedEmail,
-            nickname: trimmedNickname,
-            role: "user"
+        const token = jwt.sign(
+            { sub: user.id, role: user.role },
+            process.env.JWT_SECRET,
+            { expiresIn: "1h" }
+        );
+        
+        res.cookie("token", token, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "strict",
+            maxAge: 60 * 60 * 1000
+        });
+        
+        res.status(201).json({
+            user: {
+                id: user.id,
+                email: user.email,
+                nickname: user.nickname,
+                role: user.role
+            }
         });
 
     } catch (error) {
@@ -127,21 +141,27 @@ router.post("/login", (req, res) => {
     return res.status(401).json({ error: "Invalid email or password." });
   }
 
-  const token = jwt.sign(
-    { sub: user.id, role: user.role },
-    process.env.JWT_SECRET,
-    { expiresIn: "1h" }
-  );
+    const token = jwt.sign(
+        { sub: user.id, role: user.role },
+        process.env.JWT_SECRET,
+        { expiresIn: "1h" }
+    );
 
-  res.json({
-    token,
-    user: {
-      id: user.id,
-      email: user.email,
-      nickname: user.nickname,
-      role: user.role
-    }
-  });
+    res.cookie("token", token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "strict",
+        maxAge: 60 * 60 * 1000
+    });
+
+    res.json({
+        user: {
+            id: user.id,
+            email: user.email,
+            nickname: user.nickname,
+            role: user.role
+        }
+    });
 });
 
 router.get("/me", authenticateToken, (req, res) => {
@@ -156,6 +176,16 @@ router.get("/me", authenticateToken, (req, res) => {
     }
   
     res.json({ user });
+});
+
+router.post("/logout", (req, res) => {
+    res.clearCookie("token", {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "strict"
+    });
+
+    res.json({ message: "Logged out successfully" });
 });
 
 module.exports = router;

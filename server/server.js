@@ -8,6 +8,7 @@ const path = require("path");
 const { randomUUID } = require("crypto");
 const authRoutes = require("./routes/auth");
 const authenticateToken = require("./middleware/authenticateToken");
+const cookieParser = require("cookie-parser");
 require("./db/database");
 require("dotenv").config();
 
@@ -47,7 +48,7 @@ const birdEntries = Object.entries(birds).sort(
 
 app.use(express.static(path.join(__dirname, "../client")));
 app.use(express.json({ limit: "32kb" }));
-
+app.use(cookieParser());
 app.use(express.json());
 
 app.use("/api/auth", authRoutes);
