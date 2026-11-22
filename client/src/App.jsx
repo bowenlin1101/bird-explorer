@@ -8,6 +8,7 @@ import AuthPanel from "./components/AuthPanel";
 function App() {
     const [currentUser, setCurrentUser] = useState(null);
     const [authLoading, setAuthLoading] = useState(true);
+    const [selectedBirdIds, setSelectedBirdIds] = useState([]);
     const [showAuthModal, setShowAuthModal] = useState(false);
     const [birdsToDisplay, setBirdsToDisplay] = useState([]);
     const [filters, setFilters] = useState({});
@@ -107,7 +108,25 @@ function App() {
         }
     }
 
+    function handleToggleSelect(id) {
+        setSelectedBirdIds((currentIds) =>
+            currentIds.includes(id)
+                ? currentIds.filter((birdId) => birdId !== id)
+                : [...currentIds, id]
+        );
+    }
+
+    function handleSelectAllOnPage() {
+        const pageBirdIds = birdsToDisplay.map(([id]) => id);
     
+        setSelectedBirdIds((currentIds) =>
+            [...new Set([...currentIds, ...pageBirdIds])]
+        );
+    }
+    
+    function handleUnselectAll() {
+        setSelectedBirdIds([]);
+    }
 
     return (
         <main>
@@ -117,11 +136,15 @@ function App() {
         {currentUser ? (
             <div className="user-controls">
                 <span>Logged in as {currentUser.nickname}</span>
-                <button onClick={handleLogout}>Log Out</button>
+                <button onClick={handleLogout} className="logout-button">Log Out</button>
             </div>
         ) : (
-            <button onClick={() => setShowAuthModal(true)}>
-                Log In
+            <button
+                type="button"
+                className="login-button"
+                onClick={() => setShowAuthModal(true)}
+            >
+                Login
             </button>
         )}
     </header>
@@ -148,6 +171,18 @@ function App() {
             <p>No birds found.</p>
         )}
 
+        <div className="selection-toolbar">
+            <span>{selectedBirdIds.length} birds selected</span>
+
+            <button type="button" onClick={handleSelectAllOnPage}>
+                Select all on page
+            </button>
+
+            <button type="button" onClick={handleUnselectAll}>
+                Unselect all
+            </button>
+        </div>
+
         {!loading && !error && birdsToDisplay.length > 0 && (
             <>
                 <section className="bird-grid">
@@ -157,6 +192,8 @@ function App() {
                             id={id}
                             bird={bird}
                             onViewDetails={setSelectedBirdId}
+                            selected={selectedBirdIds.includes(id)}
+                            onToggleSelect={handleToggleSelect}
                         />
                     ))}
                 </section>

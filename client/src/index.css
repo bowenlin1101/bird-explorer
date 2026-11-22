@@ -22,6 +22,9 @@ main {
   border: 1px solid #d5dfd0;
   border-radius: 10px;
   padding: 1.25rem;
+  cursor: pointer;
+  border: 2px solid transparent;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .bird-card h3 {
@@ -31,6 +34,42 @@ main {
 
 .bird-card a {
   color: #267b48;
+}
+
+.bird-card.selected {
+  border-color: #2e7d32;
+  box-shadow: 0 0 0 2px rgba(46, 125, 50, 0.18);
+}
+
+.bird-card:focus-visible {
+  outline: 3px solid #2e7d32;
+  outline-offset: 3px;
+}
+
+/* Bird Selection Toolbar*/
+.selection-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0;
+  flex-wrap: wrap;
+}
+
+.selection-toolbar span {
+  font-weight: 600;
+  margin-right: auto;
+}
+
+.selection-toolbar button,
+.login-button, .logout-button {
+    border: 1px solid #2e7d32;
+    border-radius: 8px;
+    padding: 9px 15px;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease,
+        border-color 0.15s ease, transform 0.15s ease;
 }
 
 /*Bird Search*/
