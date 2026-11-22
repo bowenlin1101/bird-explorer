@@ -25,7 +25,8 @@ const LIMITS = {
     listName: 20,
     description: 500,
     comment: 500,
-    author: 50,
+    ratingMin: 1,
+    ratingMax: 5,
     birdsPerList: 100,
     listsPerUser: 20
 };
@@ -41,7 +42,11 @@ const birds = JSON.parse(
     fs.readFileSync(path.join(DATA_DIR, "avilist.json"), "utf8")
 );
 
-let lists = JSON.parse(fs.readFileSync(LISTS_PATH, "utf8"));
+// Lists saved before reviews existed had separate "ratings" and "comments";
+// they are replaced by a single "reviews" array.
+let lists = JSON.parse(fs.readFileSync(LISTS_PATH, "utf8")).map(
+    ({ ratings, comments, ...list }) => ({ ...list, reviews: list.reviews ?? [] })
+);
 
 const birdEntries = Object.entries(birds).sort(
     ([idA, a], [idB, b]) =>
@@ -117,14 +122,14 @@ function getCreatorNickname(list) {
 }
 
 function getAverageRating(list) {
-    const ratings = list.ratings ?? [];
-    if (ratings.length === 0) return null;
+    const { reviews } = list;
+    if (reviews.length === 0) return null;
 
-    const total = ratings.reduce((sum, item) => sum + item.rating, 0);
-    return Math.round((total / ratings.length) * 10) / 10;
+    const total = reviews.reduce((sum, review) => sum + review.rating, 0);
+    return Math.round((total / reviews.length) * 10) / 10;
 }
 
-// Public summary of a list: no owner ID, comments or other private data.
+// Public summary of a list: no owner ID, reviews or other private data.
 function toPublicSummary(list) {
     return {
         id: list.id,
@@ -132,17 +137,27 @@ function toPublicSummary(list) {
         nickname: getCreatorNickname(list),
         birdCount: list.birdIds.length,
         averageRating: getAverageRating(list),
-        ratingCount: (list.ratings ?? []).length,
+        ratingCount: list.reviews.length,
         modifiedAt: list.modifiedAt
     };
 }
 
-// Add the creator nickname and bird count to a list for authenticated views.
-function withListInfo(list) {
+// A review as shown to a viewer: no user IDs, just whether it is theirs.
+function toReviewView(review, viewerId) {
+    const { userId, ...rest } = review;
+    return { ...rest, isMine: viewerId !== undefined && userId === viewerId };
+}
+
+// Add the creator nickname, bird count and average rating to a list for
+// authenticated views. Reviews are shown without user IDs.
+function withListInfo(list, viewerId) {
     return {
         ...list,
         nickname: getCreatorNickname(list),
-        birdCount: list.birdIds.length
+        birdCount: list.birdIds.length,
+        averageRating: getAverageRating(list),
+        ratingCount: list.reviews.length,
+        reviews: list.reviews.map(review => toReviewView(review, viewerId))
     };
 }
 
@@ -432,6 +447,7 @@ app.get("/api/open/lists/:id", (req, res) => {
     res.json({
         ...toPublicSummary(list),
         description: list.description,
+        reviews: list.reviews.map(review => toReviewView(review)),
         birds: getListBirds(list).map(bird => ({
             id: bird.id,
             English_name: bird.English_name,
@@ -452,7 +468,7 @@ app.get("/api/lists", authenticateToken, (req, res) => {
     const visibleLists = lists
         .filter(list => !list.private || list.ownerId === req.user.sub)
         .sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt))
-        .map(withListInfo);
+        .map(list => withListInfo(list, req.user.sub));
 
     res.json(visibleLists);
 });
@@ -468,7 +484,7 @@ app.get("/api/lists/:id", authenticateToken, (req, res) => {
     }
 
     res.json({
-        ...withListInfo(list),
+        ...withListInfo(list, req.user.sub),
         birds: getListBirds(list)
     });
 });
@@ -539,13 +555,12 @@ app.post("/api/lists", authenticateToken, (req, res) => {    const {
         modifiedAt: now,
         private: isPrivate,
         birdIds: uniqueBirdIds,
-        ratings: [],
-        comments: []
+        reviews: []
     };
 
     try {
         saveLists([...lists, newList]);
-        res.status(201).json(withListInfo(newList));
+        res.status(201).json(withListInfo(newList, req.user.sub));
 
     } catch (error) {
         handleSaveError(res, error, "Failed to create list");
@@ -639,7 +654,7 @@ app.patch("/api/lists/:id", authenticateToken, (req, res) => {
 
     try {
         updateList(index, updatedList);
-        res.json({ ...withListInfo(updatedList), birds: getListBirds(updatedList) });
+        res.json({ ...withListInfo(updatedList, req.user.sub), birds: getListBirds(updatedList) });
 
     } catch (error) {
         handleSaveError(res, error, "Failed to update list");
@@ -670,212 +685,102 @@ app.delete("/api/lists/:id", authenticateToken, (req, res) => {
     }
 });
 // ============================================================================
-// COMMENTS - CREATION
+// REVIEWS
+// A review has a required rating (1-5) and an optional comment. Each user has
+// at most one review per list; posting again replaces it.
 // ============================================================================
 
-app.post("/api/lists/:id/comments", authenticateToken, (req, res) => {
+app.post("/api/lists/:id/reviews", authenticateToken, (req, res) => {
     const index = getListIndex(req, res);
     if (index === -1) return;
 
     const list = lists[index];
 
-    // Only the owner can access a private list.
-    if (list.private && String(list.ownerId) !== String(req.user.sub)) {
-        return sendError(res, 403, "You do not have permission to comment on this list");
+    // Only public lists can be reviewed, even by their owner.
+    if (list.private) {
+        return sendError(res, 403, "Reviews can only be added to public lists");
     }
 
-    const text = sanitizeText(req.body?.text, LIMITS.comment);
+    const { rating, comment = "" } = req.body ?? {};
 
-    if (!text) {
-        return sendError(res, 400, "Comment must be a non-empty string");
+    if (!Number.isInteger(rating) || rating < LIMITS.ratingMin || rating > LIMITS.ratingMax) {
+        return sendError(
+            res,
+            400,
+            `Rating is required and must be a whole number from ${LIMITS.ratingMin} to ${LIMITS.ratingMax}`
+        );
     }
 
-    const user = db.prepare(`
-        SELECT id, nickname
-        FROM users
-        WHERE id = ?
-    `).get(req.user.sub);
+    const text = sanitizeText(comment, LIMITS.comment);
+
+    if (text === null) {
+        return sendError(res, 400, "Comment must be text");
+    }
+
+    const user = db.prepare("SELECT id, nickname FROM users WHERE id = ?").get(req.user.sub);
 
     if (!user) {
         return sendError(res, 401, "User not found");
     }
 
-    const newComment = {
+    const review = {
         id: randomUUID(),
-        userId: String(user.id),
-        author: user.nickname,
-        text,
+        userId: user.id,
+        nickname: user.nickname,
+        rating,
+        comment: text,
         createdAt: new Date().toISOString()
     };
 
+    const replaced = list.reviews.some(item => item.userId === user.id);
+
     const updatedList = {
         ...list,
-        comments: [...(list.comments ?? []), newComment]
+        reviews: [...list.reviews.filter(item => item.userId !== user.id), review]
     };
 
     try {
         updateList(index, updatedList);
-        res.status(201).json(newComment);
+        res.status(replaced ? 200 : 201).json({
+            replaced,
+            review: toReviewView(review, user.id),
+            averageRating: getAverageRating(updatedList),
+            ratingCount: updatedList.reviews.length
+        });
     } catch (error) {
-        handleSaveError(res, error, "Failed to save comment");
+        handleSaveError(res, error, "Failed to save review");
     }
 });
 
-
-// ============================================================================
-// COMMENTS - EDITING
-// ============================================================================
-
-app.patch(
-    "/api/lists/:listId/comments/:commentId",
-    authenticateToken,
-    (req, res) => {
-        const listIndex = getListIndex(req, res, "listId");
-        if (listIndex === -1) return;
-
-        const list = lists[listIndex];
-
-        if (list.private && String(list.ownerId) !== String(req.user.sub)) {
-            return sendError(res, 403, "You do not have permission to access this list");
-        }
-
-        const comments = list.comments ?? [];
-        const commentIndex = comments.findIndex(
-            comment => comment.id === req.params.commentId
-        );
-
-        if (commentIndex === -1) {
-            return sendError(res, 404, "Comment not found");
-        }
-
-        const comment = comments[commentIndex];
-
-        if (String(comment.userId) !== String(req.user.sub)) {
-            return sendError(res, 403, "You can only edit your own comments");
-        }
-
-        const text = sanitizeText(req.body?.text, LIMITS.comment);
-
-        if (!text) {
-            return sendError(res, 400, "Comment must be a non-empty string");
-        }
-
-        const updatedComments = [...comments];
-        updatedComments[commentIndex] = {
-            ...comment,
-            text
-        };
-
-        try {
-            updateList(listIndex, {
-                ...list,
-                comments: updatedComments
-            });
-
-            res.json(updatedComments[commentIndex]);
-        } catch (error) {
-            handleSaveError(res, error, "Failed to update comment");
-        }
-    }
-);
-
-
-// ============================================================================
-// COMMENTS - DELETION
-// ============================================================================
-
-app.delete(
-    "/api/lists/:listId/comments/:commentId",
-    authenticateToken,
-    (req, res) => {
-        const listIndex = getListIndex(req, res, "listId");
-        if (listIndex === -1) return;
-
-        const list = lists[listIndex];
-
-        if (list.private && String(list.ownerId) !== String(req.user.sub)) {
-            return sendError(res, 403, "You do not have permission to access this list");
-        }
-
-        const comments = list.comments ?? [];
-        const comment = comments.find(
-            item => item.id === req.params.commentId
-        );
-
-        if (!comment) {
-            return sendError(res, 404, "Comment not found");
-        }
-
-        const isCommentAuthor =
-            String(comment.userId) === String(req.user.sub);
-
-        const isListOwner =
-            String(list.ownerId) === String(req.user.sub);
-
-        if (!isCommentAuthor && !isListOwner) {
-            return sendError(res, 403, "You cannot delete this comment");
-        }
-
-        try {
-            updateList(listIndex, {
-                ...list,
-                comments: comments.filter(
-                    item => item.id !== req.params.commentId
-                )
-            });
-
-            res.status(204).end();
-        } catch (error) {
-            handleSaveError(res, error, "Failed to delete comment");
-        }
-    }
-);
-
-
-// ============================================================================
-// RATINGS
-// ============================================================================
-
-app.post("/api/lists/:id/ratings", authenticateToken, (req, res) => {
+// The review's author or the list owner can delete a review.
+app.delete("/api/lists/:id/reviews/:reviewId", authenticateToken, (req, res) => {
     const index = getListIndex(req, res);
     if (index === -1) return;
 
     const list = lists[index];
 
-    if (list.private && String(list.ownerId) !== String(req.user.sub)) {
-        return sendError(res, 403, "You do not have permission to rate this list");
+    if (list.private && list.ownerId !== req.user.sub) {
+        return sendError(res, 403, "You do not have permission to access this list");
     }
 
-    const rating = req.body?.rating;
+    const review = list.reviews.find(item => item.id === req.params.reviewId);
 
-    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
-        return sendError(res, 400, "Rating must be an integer between 1 and 5");
+    if (!review) {
+        return sendError(res, 404, "Review not found");
     }
 
-    const ratings = list.ratings ?? [];
-    const userId = String(req.user.sub);
-
-    // Replace this user's existing rating, or add a new one.
-    const updatedRatings = [
-        ...ratings.filter(item => String(item.userId) !== userId),
-        {
-            userId,
-            rating
-        }
-    ];
+    if (review.userId !== req.user.sub && list.ownerId !== req.user.sub) {
+        return sendError(res, 403, "You can only delete your own reviews or reviews on your lists");
+    }
 
     try {
         updateList(index, {
             ...list,
-            ratings: updatedRatings
+            reviews: list.reviews.filter(item => item.id !== review.id)
         });
-
-        res.status(201).json({
-            message: "Rating submitted successfully",
-            ratings: updatedRatings
-        });
+        res.status(204).end();
     } catch (error) {
-        handleSaveError(res, error, "Failed to save rating");
+        handleSaveError(res, error, "Failed to delete review");
     }
 });
 

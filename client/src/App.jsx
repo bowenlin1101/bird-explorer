@@ -206,7 +206,7 @@ function App() {
             {activePage === "birds" ? (
                 <>
                     <h1>Bird Explorer</h1>
-                    <PublicLists />
+                    <PublicLists currentUser={currentUser} />
                     <BirdSearch onSearch={handleSearch} />
 
                     {error && <p role="alert">{error}</p>}

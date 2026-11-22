@@ -18,3 +18,6 @@ Claude then implemented the missing requirements, one round per commit:
             in server/server.js, client/src/limits.js, client/src/components/ListEditForm.jsx,
             rewritten client/src/components/MyLists.jsx and AddToListModal.jsx,
             selection only for logged-in users in App.jsx and BirdCard.jsx.
+  Round 4 - Reviews with rating and optional comment (req 3.f): /api/lists/:id/reviews
+            routes in server/server.js, client/src/components/ListReviews.jsx, used in
+            MyLists.jsx and PublicLists.jsx.
