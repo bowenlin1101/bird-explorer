@@ -819,6 +819,14 @@ main {
   color: #b42318;
 }
 
+.list-section {
+  margin-top: 2rem;
+}
+
+.list-section h2 {
+  margin-bottom: 1rem;
+}
+
 @media (max-width: 600px) {
   .bird-details-modal dl div {
       grid-template-columns: 1fr;

@@ -15,6 +15,9 @@ function MyLists({ currentUser }) {
         return String(list.ownerId) === String(currentUserId);
     }
 
+    const myLists = lists.filter((list) => isOwner(list));
+    const otherLists = lists.filter((list) => !isOwner(list));
+
     useEffect(() => {
         async function loadLists() {
             try {
@@ -210,13 +213,13 @@ function MyLists({ currentUser }) {
 
     async function handleAddComment(e) {
         e.preventDefault();
-    
+
         const text = commentText.trim();
         if (!text || !activeList) return;
-    
+
         setSaving(true);
         setError("");
-    
+
         try {
             const response = await fetch(`/api/lists/${activeList.id}/comments`, {
                 method: "POST",
@@ -226,17 +229,18 @@ function MyLists({ currentUser }) {
                 credentials: "include",
                 body: JSON.stringify({ text })
             });
-    
+
             const data = await response.json();
-    
+
             if (!response.ok) {
                 throw new Error(data.error || "Could not add comment.");
             }
-    
+
             setActiveList((current) => ({
                 ...current,
                 comments: [...(current.comments ?? []), data]
             }));
+
             setCommentText("");
         } catch (err) {
             setError(err.message);
@@ -244,13 +248,13 @@ function MyLists({ currentUser }) {
             setSaving(false);
         }
     }
-    
+
     async function handleDeleteComment(commentId) {
         if (!window.confirm("Delete this comment?")) return;
-    
+
         setSaving(true);
         setError("");
-    
+
         try {
             const response = await fetch(
                 `/api/lists/${activeList.id}/comments/${commentId}`,
@@ -259,12 +263,12 @@ function MyLists({ currentUser }) {
                     credentials: "include"
                 }
             );
-    
+
             if (!response.ok) {
                 const data = await response.json().catch(() => ({}));
                 throw new Error(data.error || "Could not delete comment.");
             }
-    
+
             setActiveList((current) => ({
                 ...current,
                 comments: (current.comments ?? []).filter(
@@ -277,14 +281,14 @@ function MyLists({ currentUser }) {
             setSaving(false);
         }
     }
-    
+
     async function handleEditComment(comment) {
         const text = window.prompt("Edit your comment:", comment.text);
         if (text === null || !text.trim()) return;
-    
+
         setSaving(true);
         setError("");
-    
+
         try {
             const response = await fetch(
                 `/api/lists/${activeList.id}/comments/${comment.id}`,
@@ -297,13 +301,13 @@ function MyLists({ currentUser }) {
                     body: JSON.stringify({ text: text.trim() })
                 }
             );
-    
+
             const data = await response.json();
-    
+
             if (!response.ok) {
                 throw new Error(data.error || "Could not edit comment.");
             }
-    
+
             setActiveList((current) => ({
                 ...current,
                 comments: (current.comments ?? []).map((item) =>
@@ -316,13 +320,13 @@ function MyLists({ currentUser }) {
             setSaving(false);
         }
     }
-    
+
     async function handleRateList(rating) {
         if (!activeList) return;
-    
+
         setSaving(true);
         setError("");
-    
+
         try {
             const response = await fetch(`/api/lists/${activeList.id}/ratings`, {
                 method: "POST",
@@ -332,13 +336,13 @@ function MyLists({ currentUser }) {
                 credentials: "include",
                 body: JSON.stringify({ rating })
             });
-    
+
             const data = await response.json();
-    
+
             if (!response.ok) {
                 throw new Error(data.error || "Could not submit rating.");
             }
-    
+
             setActiveList((current) => ({
                 ...current,
                 ratings: data.ratings
@@ -356,7 +360,7 @@ function MyLists({ currentUser }) {
 
     return (
         <section className="my-lists-page">
-            <h1>My Lists</h1>
+            <h1>Lists</h1>
 
             {error && <p className="form-error">{error}</p>}
 
@@ -371,7 +375,7 @@ function MyLists({ currentUser }) {
                             setError("");
                         }}
                     >
-                        ← Back to My Lists
+                        ← Back to Lists
                     </button>
 
                     <div className="list-header">
@@ -440,7 +444,6 @@ function MyLists({ currentUser }) {
                                 Unselect All
                             </button>
 
-                            
                             <button
                                 type="button"
                                 className="delete-selected-button"
@@ -449,7 +452,6 @@ function MyLists({ currentUser }) {
                             >
                                 {saving ? "Deleting..." : "Delete Selected"}
                             </button>
-                        
                         </div>
                     )}
 
@@ -467,16 +469,25 @@ function MyLists({ currentUser }) {
                                     <article
                                         className={`list-bird ${selected ? "selected" : ""}`}
                                         key={birdId}
-                                        onClick={() => handleToggleSelect(birdId)}
+                                        onClick={() => {
+                                            if (isOwner(activeList)) {
+                                                handleToggleSelect(birdId);
+                                            }
+                                        }}
                                         onKeyDown={(e) => {
-                                            if (e.key === "Enter" || e.key === " ") {
+                                            if (
+                                                isOwner(activeList) &&
+                                                (e.key === "Enter" || e.key === " ")
+                                            ) {
                                                 e.preventDefault();
                                                 handleToggleSelect(birdId);
                                             }
                                         }}
-                                        role="checkbox"
-                                        aria-checked={selected}
-                                        tabIndex={0}
+                                        role={isOwner(activeList) ? "checkbox" : undefined}
+                                        aria-checked={
+                                            isOwner(activeList) ? selected : undefined
+                                        }
+                                        tabIndex={isOwner(activeList) ? 0 : undefined}
                                     >
                                         <h3>{bird.English_name}</h3>
                                         <p>
@@ -496,23 +507,35 @@ function MyLists({ currentUser }) {
                         {(() => {
                             const ratings = activeList.ratings ?? [];
                             const average = ratings.length
-                                ? ratings.reduce((sum, item) => sum + item.rating, 0) / ratings.length
+                                ? ratings.reduce(
+                                      (sum, item) => sum + item.rating,
+                                      0
+                                  ) / ratings.length
                                 : 0;
-                            const myRating = ratings.find(
-                                (item) => String(item.userId) === String(currentUserId)
-                            )?.rating ?? 0;
+
+                            const myRating =
+                                ratings.find(
+                                    (item) =>
+                                        String(item.userId) ===
+                                        String(currentUserId)
+                                )?.rating ?? 0;
 
                             return (
                                 <>
                                     <p>
                                         {ratings.length
                                             ? `${average.toFixed(1)} / 5 (${ratings.length} ${
-                                                ratings.length === 1 ? "rating" : "ratings"
-                                            })`
+                                                  ratings.length === 1
+                                                      ? "rating"
+                                                      : "ratings"
+                                              })`
                                             : "No ratings yet"}
                                     </p>
 
-                                    <div className="rating-buttons" aria-label="Rate this list">
+                                    <div
+                                        className="rating-buttons"
+                                        aria-label="Rate this list"
+                                    >
                                         {[1, 2, 3, 4, 5].map((rating) => (
                                             <button
                                                 key={rating}
@@ -521,14 +544,20 @@ function MyLists({ currentUser }) {
                                                 disabled={saving}
                                                 aria-label={`Rate ${rating} out of 5`}
                                                 aria-pressed={myRating === rating}
-                                                className={rating <= myRating ? "rating-selected" : ""}
+                                                className={
+                                                    rating <= myRating
+                                                        ? "rating-selected"
+                                                        : ""
+                                                }
                                             >
                                                 ★
                                             </button>
                                         ))}
                                     </div>
+
                                     <p className="feedback-hint">
-                                        Select a star to rate this list. You can change your rating later.
+                                        Select a star to rate this list. You can
+                                        change your rating later.
                                     </p>
                                 </>
                             );
@@ -536,7 +565,10 @@ function MyLists({ currentUser }) {
 
                         <h2>Comments</h2>
 
-                        <form className="comment-form" onSubmit={handleAddComment}>
+                        <form
+                            className="comment-form"
+                            onSubmit={handleAddComment}
+                        >
                             <label htmlFor="list-comment">Add a comment</label>
                             <textarea
                                 id="list-comment"
@@ -544,7 +576,11 @@ function MyLists({ currentUser }) {
                                 onChange={(e) => setCommentText(e.target.value)}
                                 required
                             />
-                            <button type="submit" disabled={saving || !commentText.trim()}>
+
+                            <button
+                                type="submit"
+                                disabled={saving || !commentText.trim()}
+                            >
                                 {saving ? "Saving..." : "Post Comment"}
                             </button>
                         </form>
@@ -553,15 +589,23 @@ function MyLists({ currentUser }) {
                             <div className="comments-list">
                                 {activeList.comments.map((comment) => {
                                     const isCommentAuthor =
-                                        String(comment.userId) === String(currentUserId);
-                                    const canDelete = isCommentAuthor || isOwner(activeList);
+                                        String(comment.userId) ===
+                                        String(currentUserId);
+
+                                    const canDelete =
+                                        isCommentAuthor || isOwner(activeList);
 
                                     return (
-                                        <article className="comment-card" key={comment.id}>
+                                        <article
+                                            className="comment-card"
+                                            key={comment.id}
+                                        >
                                             <div className="comment-header">
                                                 <strong>{comment.author}</strong>
                                                 <time dateTime={comment.createdAt}>
-                                                    {new Date(comment.createdAt).toLocaleString()}
+                                                    {new Date(
+                                                        comment.createdAt
+                                                    ).toLocaleString()}
                                                 </time>
                                             </div>
 
@@ -572,7 +616,9 @@ function MyLists({ currentUser }) {
                                                     {isCommentAuthor && (
                                                         <button
                                                             type="button"
-                                                            onClick={() => handleEditComment(comment)}
+                                                            onClick={() =>
+                                                                handleEditComment(comment)
+                                                            }
                                                             disabled={saving}
                                                         >
                                                             Edit
@@ -582,7 +628,11 @@ function MyLists({ currentUser }) {
                                                     {canDelete && (
                                                         <button
                                                             type="button"
-                                                            onClick={() => handleDeleteComment(comment.id)}
+                                                            onClick={() =>
+                                                                handleDeleteComment(
+                                                                    comment.id
+                                                                )
+                                                            }
                                                             disabled={saving}
                                                         >
                                                             Delete
@@ -599,31 +649,68 @@ function MyLists({ currentUser }) {
                         )}
                     </section>
                 </div>
-            ) : lists.length > 0 ? (
-                <div className="my-lists-grid">
-                    {lists.map((list) => (
-                        <button
-                            type="button"
-                            className="my-list-card"
-                            key={list.id}
-                            onClick={() => handleOpenList(list.id)}
-                        >
-                            <h2>{list.name}</h2>
-
-                            <span
-                                className={`privacy-badge ${
-                                    list.private ? "private" : "public"
-                                }`}
-                            >
-                                {list.private ? "🔒 Private" : "🌐 Public"}
-                            </span>
-
-                            {list.description && <p>{list.description}</p>}
-                        </button>
-                    ))}
-                </div>
             ) : (
-                <p>You haven’t created any lists yet.</p>
+                <>
+                    <section className="list-section">
+                        <h2>My Lists</h2>
+
+                        {myLists.length > 0 ? (
+                            <div className="my-lists-grid">
+                                {myLists.map((list) => (
+                                    <button
+                                        type="button"
+                                        className="my-list-card"
+                                        key={list.id}
+                                        onClick={() => handleOpenList(list.id)}
+                                    >
+                                        <h3>{list.name}</h3>
+
+                                        <span
+                                            className={`privacy-badge ${
+                                                list.private ? "private" : "public"
+                                            }`}
+                                        >
+                                            {list.private
+                                                ? "🔒 Private"
+                                                : "🌐 Public"}
+                                        </span>
+
+                                        {list.description && (
+                                            <p>{list.description}</p>
+                                        )}
+                                    </button>
+                                ))}
+                            </div>
+                        ) : (
+                            <p>You haven’t created any lists yet.</p>
+                        )}
+                    </section>
+
+                    <section className="list-section">
+                        <h2>Public Lists</h2>
+
+                        {otherLists.length > 0 ? (
+                            <div className="my-lists-grid">
+                                {otherLists.map((list) => (
+                                    <button
+                                        type="button"
+                                        className="my-list-card"
+                                        key={list.id}
+                                        onClick={() => handleOpenList(list.id)}
+                                    >
+                                        <h3>{list.name}</h3>
+
+                                        {list.description && (
+                                            <p>{list.description}</p>
+                                        )}
+                                    </button>
+                                ))}
+                            </div>
+                        ) : (
+                            <p>No public lists from other users yet.</p>
+                        )}
+                    </section>
+                </>
             )}
         </section>
     );
