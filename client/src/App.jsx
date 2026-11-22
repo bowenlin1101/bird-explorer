@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { apiRequest } from "./api";
 import BirdCard from "./components/BirdCard";
 import BirdSearch from "./components/BirdSearch";
 import Pagination from "./components/Pagination";
@@ -12,7 +13,6 @@ import ChangePasswordModal from "./components/ChangePasswordModal";
 
 function App() {
     const [currentUser, setCurrentUser] = useState(null);
-    const [authLoading, setAuthLoading] = useState(true);
     const [showAuthModal, setShowAuthModal] = useState(false);
     const [showPasswordModal, setShowPasswordModal] = useState(false);
     const [activePage, setActivePage] = useState("birds");
@@ -44,26 +44,16 @@ function App() {
     }, [loginNotice]);
 
     useEffect(() => {
+        // Restore the session from the JWT cookie, if there is one.
         async function checkLogin() {
             try {
-                const response = await fetch("/api/auth/me", {
-                    credentials: "include"
-                });
-    
-                if (response.ok) {
-                    const result = await response.json();
-                    setCurrentUser(result.user);
-                } else {
-                    setCurrentUser(null);
-                }
-            } catch (error) {
-                console.error("Failed to check login:", error);
-                setCurrentUser(null);
-            } finally {
-                setAuthLoading(false);
+                const result = await apiRequest("/auth/me");
+                setCurrentUser(result.user);
+            } catch {
+                setCurrentUser(null); // not logged in, or the session expired
             }
         }
-    
+
         checkLogin();
     }, []);
 
@@ -76,20 +66,13 @@ function App() {
 
             try {
                 const params = new URLSearchParams({
-                ...filters,
-                page: String(page)
+                    ...filters,
+                    page: String(page)
                 });
 
-                const response = await fetch(`/api/birds?${params}`, {
+                const result = await apiRequest(`/birds?${params}`, {
                     signal: controller.signal
                 });
-
-                if (!response.ok) {
-                    const result = await response.json();
-                    throw new Error(result.error || "Failed to load birds");
-                }
-
-                const result = await response.json();
 
                 setBirdsToDisplay(Object.entries(result.data));
                 setPagination(result.pagination);
@@ -122,11 +105,8 @@ function App() {
     
     async function handleLogout() {
         try {
-            await fetch("/api/auth/logout", {
-                method: "POST",
-                credentials: "include"
-            });
-    
+            await apiRequest("/auth/logout", { method: "POST" });
+
             setCurrentUser(null);
             setShowPasswordModal(false);
             setActivePage("birds");

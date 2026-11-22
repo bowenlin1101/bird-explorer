@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { apiRequest } from "../api";
 
 function BirdDetailsModal({ birdId, onClose }) {
     const [bird, setBird] = useState(null);
@@ -14,17 +15,9 @@ function BirdDetailsModal({ birdId, onClose }) {
             setError("");
 
             try {
-                const response = await fetch(
-                    `/api/birds/${encodeURIComponent(birdId)}`,
-                    { signal: controller.signal }
-                );
-
-                if (!response.ok) {
-                    throw new Error("Failed to load bird details");
-                }
-
-                const data = await response.json();
-                setBird(data);
+                setBird(await apiRequest(`/birds/${encodeURIComponent(birdId)}`, {
+                    signal: controller.signal
+                }));
 
             } catch (error) {
                 if (error.name !== "AbortError") {

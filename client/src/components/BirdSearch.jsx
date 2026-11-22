@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { apiRequest } from "../api";
+import { IUCN_CODES } from "../limits";
 
 function BirdSearch({ onSearch }) {
     const [searchMode, setSearchMode] = useState("name");
@@ -11,9 +13,7 @@ function BirdSearch({ onSearch }) {
 
     useEffect(() => {
         async function loadOrders() {
-            const response = await fetch("/api/orders");
-            const data = await response.json();
-            setOrders(data);
+            setOrders(await apiRequest("/orders"));
         }
 
         loadOrders().catch(console.error);
@@ -25,12 +25,7 @@ function BirdSearch({ onSearch }) {
         }
 
         async function loadFamilies() {
-            const response = await fetch(
-                `/api/orders/${encodeURIComponent(selectedOrder)}/families`
-            );
-
-            const data = await response.json();
-            setFamilies(data);
+            setFamilies(await apiRequest(`/orders/${encodeURIComponent(selectedOrder)}/families`));
         }
 
         loadFamilies().catch(console.error);
@@ -151,7 +146,7 @@ function BirdSearch({ onSearch }) {
                     onChange={event => setSelectedIucn(event.target.value)}
                 >
                     <option value="">All Statuses</option>
-                    {["LC", "NT", "VU", "EN", "CR", "EW", "EX", "DD", "NE"].map(code => (
+                    {IUCN_CODES.map(code => (
                         <option key={code} value={code}>
                             {code}
                         </option>

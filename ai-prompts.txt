@@ -29,3 +29,7 @@ Claude then implemented the missing requirements, one round per commit:
             login result notice in App.jsx.
   Round 7 - Start page about text and search normalization (req 2.a, 2.b.iv):
             normalizeForSearch/searchIndex in server/server.js, about section in App.jsx.
+  Round 8 - Configuration and deployment cleanup (req 6.v-6.vii): PORT/CLIENT_DIST_DIR from
+            .env, static route to client/dist with SPA fallback, JSON 404 for unknown API
+            routes, remaining fetch calls moved to client/src/api.js, vite proxy target
+            from API_TARGET.
