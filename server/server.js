@@ -7,6 +7,7 @@ const fs = require("fs");
 const path = require("path");
 const { randomUUID } = require("crypto");
 const authRoutes = require("./routes/auth");
+const authenticateToken = require("./middleware/authenticateToken");
 require("./db/database");
 require("dotenv").config();
 
@@ -340,15 +341,23 @@ app.get("/api/orders/:order/families", (req, res) => {
 // LISTS - RETRIEVAL
 // ============================================================================
 
-app.get("/api/lists", (req, res) => {
-    res.json(lists);
+app.get("/api/lists", authenticateToken, (req, res) => {
+    const visibleLists = lists.filter(
+        list => !list.private || list.ownerId === req.user.sub
+    );
+
+    res.json(visibleLists);
 });
 
-app.get("/api/lists/:id", (req, res) => {
+app.get("/api/lists/:id", authenticateToken, (req, res) => {
     const index = getListIndex(req, res);
     if (index === -1) return;
 
     const list = lists[index];
+
+    if (list.private && list.ownerId !== req.user.sub) {
+        return sendError(res, 403, "You do not have permission to view this list");
+    }
 
     res.json({
         ...list,
@@ -361,8 +370,7 @@ app.get("/api/lists/:id", (req, res) => {
 // LISTS - CREATION
 // ============================================================================
 
-app.post("/api/lists", (req, res) => {
-    const {
+app.post("/api/lists", authenticateToken, (req, res) => {    const {
         name,
         description = "",
         birdIds = [],
@@ -405,6 +413,7 @@ app.post("/api/lists", (req, res) => {
 
     const newList = {
         id: getNextListId(),
+        ownerId: req.user.sub,
         name: trimmedName,
         description: trimmedDescription,
         createdAt: now,
