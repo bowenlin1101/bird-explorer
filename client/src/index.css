@@ -584,6 +584,49 @@ main {
   gap: 1rem;
 }
 
+/* Privacy badges */
+.privacy-badge {
+  display: inline-block;
+  width: fit-content;
+  margin: 0.5rem 0;
+  padding: 0.35rem 0.7rem;
+  border-radius: 20px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.privacy-badge.private {
+  background: #f0f0f0;
+  color: #555;
+}
+
+.privacy-badge.public {
+  background: #e5f3e5;
+  color: #1b5e20;
+}
+
+/* Privacy toggle */
+.privacy-toggle-button {
+  margin-top: 0.5rem;
+  padding: 0.6rem 1rem;
+  border: 1px solid #2e7d32;
+  border-radius: 7px;
+  background: white;
+  color: #2e7d32;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.privacy-toggle-button:hover:not(:disabled) {
+  background: #eaf5e9;
+}
+
+.privacy-toggle-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 /* Login/register modal */
 .auth-modal-backdrop {
   position: fixed;

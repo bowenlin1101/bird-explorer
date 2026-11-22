@@ -260,7 +260,7 @@ function App() {
                     )}
                 </>
             ) : (
-                currentUser ? <MyLists /> : <p>Please log in to view your lists.</p>
+                currentUser ? <MyLists currentUser={currentUser} /> : <p>Please log in to view your lists.</p>
             )}
             
             </main>

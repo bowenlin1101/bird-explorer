@@ -1,12 +1,18 @@
 import { useEffect, useState } from "react";
 
-function MyLists() {
+function MyLists({ currentUser }) {
     const [lists, setLists] = useState([]);
     const [activeList, setActiveList] = useState(null);
     const [selectedBirdIds, setSelectedBirdIds] = useState([]);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
+
+    const currentUserId = currentUser?.id ?? currentUser?.sub;
+
+    function isOwner(list) {
+        return String(list.ownerId) === String(currentUserId);
+    }
 
     useEffect(() => {
         async function loadLists() {
@@ -50,6 +56,54 @@ function MyLists() {
             setActiveList(data.list || data);
         } catch (err) {
             setError(err.message);
+        }
+    }
+
+    async function handleTogglePrivacy() {
+        if (!activeList || !isOwner(activeList)) return;
+
+        setSaving(true);
+        setError("");
+
+        const newPrivacy = !activeList.private;
+
+        try {
+            const response = await fetch(
+                `/api/lists/${activeList.id}/privacy`,
+                {
+                    method: "PATCH",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    credentials: "include",
+                    body: JSON.stringify({
+                        private: newPrivacy
+                    })
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || "Could not update privacy.");
+            }
+
+            setActiveList((current) => ({
+                ...current,
+                private: data.private
+            }));
+
+            setLists((current) =>
+                current.map((list) =>
+                    list.id === activeList.id
+                        ? { ...list, private: data.private }
+                        : list
+                )
+            );
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setSaving(false);
         }
     }
 
@@ -180,21 +234,50 @@ function MyLists() {
                     <div className="list-header">
                         <div>
                             <h2>{activeList.name}</h2>
-                            {activeList.description && <p>{activeList.description}</p>}
+
+                            <span
+                                className={`privacy-badge ${
+                                    activeList.private ? "private" : "public"
+                                }`}
+                            >
+                                {activeList.private ? "🔒 Private" : "🌐 Public"}
+                            </span>
+
+                            {activeList.description && (
+                                <p>{activeList.description}</p>
+                            )}
+
                             <p>{activeList.birds?.length || 0} birds</p>
+
+                            {isOwner(activeList) && (
+                                <button
+                                    type="button"
+                                    className="privacy-toggle-button"
+                                    onClick={handleTogglePrivacy}
+                                    disabled={saving}
+                                >
+                                    {saving
+                                        ? "Saving..."
+                                        : activeList.private
+                                            ? "Make Public"
+                                            : "Make Private"}
+                                </button>
+                            )}
                         </div>
 
-                        <button
-                            type="button"
-                            className="delete-list-button"
-                            onClick={handleDeleteList}
-                            disabled={saving}
-                        >
-                            Delete List
-                        </button>
+                        {isOwner(activeList) && (
+                            <button
+                                type="button"
+                                className="delete-list-button"
+                                onClick={handleDeleteList}
+                                disabled={saving}
+                            >
+                                Delete List
+                            </button>
+                        )}
                     </div>
 
-                    {activeList.birds?.length > 0 && (
+                    {activeList.birds?.length > 0 && isOwner(activeList) && (
                         <div className="selection-toolbar">
                             <span>
                                 {selectedBirdIds.length} birds selected
@@ -214,6 +297,7 @@ function MyLists() {
                                 Unselect All
                             </button>
 
+                            
                             <button
                                 type="button"
                                 className="delete-selected-button"
@@ -222,6 +306,7 @@ function MyLists() {
                             >
                                 {saving ? "Deleting..." : "Delete Selected"}
                             </button>
+                        
                         </div>
                     )}
 
@@ -230,6 +315,7 @@ function MyLists() {
                             {activeList.birds.map((item) => {
                                 const bird = Array.isArray(item) ? item[1] : item;
                                 const birdId = Array.isArray(item) ? item[0] : item.id;
+
                                 const selected = selectedBirdIds.some(
                                     (id) => String(id) === String(birdId)
                                 );
@@ -271,6 +357,15 @@ function MyLists() {
                             onClick={() => handleOpenList(list.id)}
                         >
                             <h2>{list.name}</h2>
+
+                            <span
+                                className={`privacy-badge ${
+                                    list.private ? "private" : "public"
+                                }`}
+                            >
+                                {list.private ? "🔒 Private" : "🌐 Public"}
+                            </span>
+
                             {list.description && <p>{list.description}</p>}
                         </button>
                     ))}
