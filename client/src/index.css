@@ -1020,3 +1020,21 @@ main {
 .review-form > button[type="submit"] {
   align-self: flex-start;
 }
+
+/* ===== Third-party login ===== */
+.auth-divider {
+  text-align: center;
+  color: #777;
+  margin: 0.75rem 0;
+}
+
+.oauth-button {
+  width: 100%;
+  background: #f6c90e;
+  color: #222;
+  border: 1px solid #c9a300;
+  padding: 0.6rem;
+  border-radius: 6px;
+  font-weight: 600;
+  cursor: pointer;
+}

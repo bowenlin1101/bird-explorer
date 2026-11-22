@@ -4,7 +4,7 @@
 // handling and error parsing live in one place.
 // ============================================================================
 
-const API_BASE = "/api";
+export const API_BASE = "/api";
 
 // Sends a request and returns the parsed JSON body (or null for 204).
 // Throws an Error whose message is the server's error text.

@@ -11,6 +11,7 @@ const authRoutes = require("./routes/auth");
 const authenticateToken = require("./middleware/authenticateToken");
 const cookieParser = require("cookie-parser");
 const adminRoutes = require("./routes/admin");
+const oauthRoutes = require("./routes/oauth");
 const db = require("./db/database");
 
 
@@ -59,6 +60,7 @@ app.use(express.json({ limit: "32kb" }));
 app.use(cookieParser());
 app.use(express.json());
 
+app.use("/api/auth/oauth", oauthRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
 

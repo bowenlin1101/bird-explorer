@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { apiRequest } from "../api";
+import { API_BASE, apiRequest } from "../api";
 import {
     EMAIL_MAX_LENGTH,
     NICKNAME_MAX_LENGTH,
@@ -103,6 +103,19 @@ function AuthPanel({ onAuthenticated, onClose }) {
                         {loading ? "Please wait..." : registering ? "Create account" : "Log in"}
                     </button>
                 </form>
+
+                <div className="auth-divider">or</div>
+
+                {/* Full-page navigation: the server redirects to the provider's login page. */}
+                <button
+                    type="button"
+                    className="oauth-button"
+                    onClick={() => {
+                        window.location.href = `${API_BASE}/auth/oauth/login`;
+                    }}
+                >
+                    Log in with Beeceptor (OAuth)
+                </button>
 
                 <button
                     type="button"
