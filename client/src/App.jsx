@@ -4,13 +4,15 @@ import BirdSearch from "./components/BirdSearch";
 import Pagination from "./components/Pagination";
 import BirdDetailsModal from "./components/BirdDetailsModal";
 import AuthPanel from "./components/AuthPanel";
+import AddToListModal from "./components/AddToListModal";
 
 function App() {
     const [currentUser, setCurrentUser] = useState(null);
     const [authLoading, setAuthLoading] = useState(true);
-    const [selectedBirdIds, setSelectedBirdIds] = useState([]);
     const [showAuthModal, setShowAuthModal] = useState(false);
     const [birdsToDisplay, setBirdsToDisplay] = useState([]);
+    const [selectedBirdIds, setSelectedBirdIds] = useState([]);
+    const [showAddToListModal, setShowAddToListModal] = useState(false);
     const [filters, setFilters] = useState({});
     const [page, setPage] = useState(1);
     const [pagination, setPagination] = useState(null);
@@ -181,6 +183,14 @@ function App() {
             <button type="button" onClick={handleUnselectAll}>
                 Unselect all
             </button>
+            <button
+                type="button"
+                className="add-to-list-button"
+                disabled={selectedBirdIds.length === 0}
+                onClick={() => setShowAddToListModal(true)}
+            >
+                Add to list
+            </button>
         </div>
 
         {!loading && !error && birdsToDisplay.length > 0 && (
@@ -211,6 +221,18 @@ function App() {
             <BirdDetailsModal
                 birdId={selectedBirdId}
                 onClose={() => setSelectedBirdId(null)}
+            />
+        )}
+
+        {showAddToListModal && currentUser && (
+            <AddToListModal
+                currentUser={currentUser}
+                selectedBirdIds={selectedBirdIds}
+                onClose={() => setShowAddToListModal(false)}
+                onComplete={() => {
+                    setShowAddToListModal(false);
+                    setSelectedBirdIds([]);
+                }}
             />
         )}
         
