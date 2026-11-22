@@ -17,7 +17,10 @@ const db = require("./db/database");
 
 const app = express();
 
-const PORT = 8080;
+// Operational settings come from server/.env (see .env.example).
+const PORT = Number(process.env.PORT) || 8080;
+// The built React app (client/dist, created with "npm run build").
+const CLIENT_DIST_DIR = path.resolve(__dirname, process.env.CLIENT_DIST_DIR || "../client/dist");
 const PAGE_SIZE = 20;
 const PUBLIC_LIST_LIMIT = 10;
 
@@ -76,10 +79,9 @@ const birdEntries = Object.entries(birds).sort(
         idA.localeCompare(idB)
 );
 
-app.use(express.static(path.join(__dirname, "../client")));
+app.use(express.static(CLIENT_DIST_DIR));
 app.use(express.json({ limit: "32kb" }));
 app.use(cookieParser());
-app.use(express.json());
 
 app.use("/api/auth/oauth", oauthRoutes);
 app.use("/api/auth", authRoutes);
@@ -813,6 +815,16 @@ app.delete("/api/lists/:id/reviews/:reviewId", authenticateToken, (req, res) => 
 // API ERROR HANDLING
 // ============================================================================
 
+// Unknown API routes get a JSON 404 instead of the front-end page.
+app.use("/api", (req, res) => {
+    sendError(res, 404, `No API route for ${req.method} ${req.originalUrl}`);
+});
+
+// Any other GET is a front-end page: serve the React app.
+app.get(/.*/, (req, res) => {
+    res.sendFile(path.join(CLIENT_DIST_DIR, "index.html"));
+});
+
 app.use((error, req, res, next) => {
     if (error.type === "entity.too.large") {
         return sendError(res, 413, "Request body exceeds the size limit");
@@ -832,5 +844,5 @@ app.use((error, req, res, next) => {
 // ============================================================================
 
 app.listen(PORT, () => {
-    console.log(`Bird Explorer running at http://localhost:${PORT}`);
+    console.log(`Bird Explorer listening on port ${PORT}`);
 });
