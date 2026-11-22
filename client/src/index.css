@@ -954,3 +954,42 @@ main {
   padding: 0.4rem;
   border-bottom: 1px solid #ddd;
 }
+
+/* ===== List editing ===== */
+.bird-card.selectable {
+  cursor: pointer;
+}
+
+.list-edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  max-width: 500px;
+  margin: 1rem 0;
+}
+
+.checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.form-actions,
+.list-owner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.list-birds-table tr.selected {
+  background: #e8f5e9;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
