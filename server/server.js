@@ -438,11 +438,14 @@ app.post("/api/lists", authenticateToken, (req, res) => {    const {
 // LISTS - UPDATING
 // ============================================================================
 
-app.patch("/api/lists/:id", (req, res) => {
+app.patch("/api/lists/:id", authenticateToken, (req, res) => {
     const index = getListIndex(req, res);
     if (index === -1) return;
 
     const list = lists[index];
+    if (list.ownerId !== req.user.sub) {
+        return sendError(res, 403, "You do not have permission to update this list");
+    }
     const { name, addBirdIds = [], removeBirdIds = [] } = req.body ?? {};
 
     let updatedName = list.name;
@@ -501,9 +504,13 @@ app.patch("/api/lists/:id", (req, res) => {
 // LISTS - DELETION
 // ============================================================================
 
-app.delete("/api/lists/:id", (req, res) => {
+app.delete("/api/lists/:id", authenticateToken, (req, res) => {
     const index = getListIndex(req, res);
     if (index === -1) return;
+
+    if (lists[index].ownerId !== req.user.sub) {
+        return sendError(res, 403, "You do not have permission to delete this list");
+    }
 
     const id = lists[index].id;
 
@@ -651,8 +658,11 @@ app.post("/api/lists/:id/ratings", (req, res) => {
 // LIST PRIVACY
 // ============================================================================
 
-app.patch("/api/lists/:id/privacy", (req, res) => {
-    const index = getListIndex(req, res);
+app.patch("/api/lists/:id/privacy", authenticateToken, (req, res) => {    const index = getListIndex(req, res);
+    if (lists[index].ownerId !== req.user.sub) {
+        return sendError(res, 403, "You do not have permission to change this list's privacy");
+    }
+    
     if (index === -1) return;
 
     const isPrivate = req.body?.private;
