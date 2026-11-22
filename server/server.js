@@ -6,7 +6,9 @@ const express = require("express");
 const fs = require("fs");
 const path = require("path");
 const { randomUUID } = require("crypto");
+const authRoutes = require("./routes/auth");
 require("./db/database");
+
 
 const app = express();
 
@@ -44,6 +46,9 @@ const birdEntries = Object.entries(birds).sort(
 app.use(express.static(path.join(__dirname, "../client")));
 app.use(express.json({ limit: "32kb" }));
 
+app.use(express.json());
+
+app.use("/api/auth", authRoutes);
 
 // ============================================================================
 // VALIDATION & UTILITIES
