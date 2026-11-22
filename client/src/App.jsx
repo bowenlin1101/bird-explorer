@@ -7,6 +7,7 @@ import AuthPanel from "./components/AuthPanel";
 import AddToListModal from "./components/AddToListModal";
 import MyLists from "./components/MyLists";
 import AdminPanel from "./components/AdminPanel";
+import PublicLists from "./components/PublicLists";
 
 function App() {
     const [currentUser, setCurrentUser] = useState(null);
@@ -203,6 +204,7 @@ function App() {
             {activePage === "birds" ? (
                 <>
                     <h1>Bird Explorer</h1>
+                    <PublicLists />
                     <BirdSearch onSearch={handleSearch} />
 
                     {error && <p role="alert">{error}</p>}

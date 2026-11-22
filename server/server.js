@@ -11,13 +11,14 @@ const authRoutes = require("./routes/auth");
 const authenticateToken = require("./middleware/authenticateToken");
 const cookieParser = require("cookie-parser");
 const adminRoutes = require("./routes/admin");
-require("./db/database");
+const db = require("./db/database");
 
 
 const app = express();
 
 const PORT = 8080;
 const PAGE_SIZE = 20;
+const PUBLIC_LIST_LIMIT = 10;
 
 const LIMITS = {
     search: 100,
@@ -102,6 +103,35 @@ function getListBirds(list) {
     return list.birdIds
         .filter(isValidBirdId)
         .map(id => ({ id: id.toUpperCase(), ...birds[id.toUpperCase()] }));
+}
+
+// Creator nickname is looked up from the users table so a list never exposes
+// its owner's email or account details.
+const nicknameQuery = db.prepare("SELECT nickname FROM users WHERE id = ?");
+
+function getCreatorNickname(list) {
+    return nicknameQuery.get(list.ownerId)?.nickname ?? "Unknown user";
+}
+
+function getAverageRating(list) {
+    const ratings = list.ratings ?? [];
+    if (ratings.length === 0) return null;
+
+    const total = ratings.reduce((sum, item) => sum + item.rating, 0);
+    return Math.round((total / ratings.length) * 10) / 10;
+}
+
+// Public summary of a list: no owner ID, comments or other private data.
+function toPublicSummary(list) {
+    return {
+        id: list.id,
+        name: list.name,
+        nickname: getCreatorNickname(list),
+        birdCount: list.birdIds.length,
+        averageRating: getAverageRating(list),
+        ratingCount: (list.ratings ?? []).length,
+        modifiedAt: list.modifiedAt
+    };
 }
 
 // Missing or empty search parameters mean no filter.
@@ -341,6 +371,54 @@ app.get("/api/orders/:order/families", (req, res) => {
 
 
 // ============================================================================
+// PUBLIC LISTS (no authentication required)
+// ============================================================================
+
+// Up to 10 public lists, most recently modified first.
+app.get("/api/open/lists", (req, res) => {
+    const publicLists = lists
+        .filter(list => !list.private)
+        .sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt))
+        .slice(0, PUBLIC_LIST_LIMIT)
+        .map(toPublicSummary);
+
+    res.json(publicLists);
+});
+
+// Details of one public list. A list that was deleted or made private after
+// the summary was loaded returns 404 so the client can refresh gracefully.
+app.get("/api/open/lists/:id", (req, res) => {
+    const id = parseListId(req.params.id);
+
+    if (id === null) {
+        return sendError(res, 400, "List ID must be a positive integer");
+    }
+
+    const list = lists.find(item => item.id === id);
+
+    if (!list || list.private) {
+        return sendError(
+            res,
+            404,
+            "This list is no longer available. It may have been deleted or made private."
+        );
+    }
+
+    res.json({
+        ...toPublicSummary(list),
+        description: list.description,
+        birds: getListBirds(list).map(bird => ({
+            id: bird.id,
+            English_name: bird.English_name,
+            Scientific_name: bird.Scientific_name,
+            Range: bird.Range,
+            IUCN: bird.IUCN
+        }))
+    });
+});
+
+
+// ============================================================================
 // LISTS - RETRIEVAL
 // ============================================================================
 
@@ -546,7 +624,7 @@ app.post("/api/lists/:id/comments", authenticateToken, (req, res) => {
         return sendError(res, 400, "Comment must be a non-empty string");
     }
 
-    const user = require("./db/database").prepare(`
+    const user = db.prepare(`
         SELECT id, nickname
         FROM users
         WHERE id = ?
