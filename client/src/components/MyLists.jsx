@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { apiRequest } from "../api";
+import { useTimedMessage } from "../useTimedMessage";
 import { MAX_LISTS_PER_USER } from "../limits";
 import ListBirdsTable from "./ListBirdsTable";
 import ListEditForm from "./ListEditForm";
@@ -38,7 +39,7 @@ function MyLists({ currentUser }) {
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
-    const [message, setMessage] = useState("");
+    const [message, setMessage] = useTimedMessage();
 
     const currentUserId = currentUser?.id ?? currentUser?.sub;
 
@@ -197,7 +198,12 @@ function MyLists({ currentUser }) {
 
                         {isOwner(activeList) && !editing && (
                             <div className="list-owner-actions">
-                                <button type="button" onClick={() => setEditing(true)} disabled={saving}>
+                                <button
+                                    type="button"
+                                    className="secondary-button"
+                                    onClick={() => setEditing(true)}
+                                    disabled={saving}
+                                >
                                     Edit details
                                 </button>
                                 <button
@@ -258,8 +264,8 @@ function MyLists({ currentUser }) {
 
                     {isOwner(activeList) && (
                         <p className="feedback-hint">
-                            To add birds, search on the Birds page, select them and choose
-                            &quot;Add to list&quot;.
+                            Click birds to select them for removal. To add birds, search on the
+                            Birds page, select them and choose &quot;Add to list&quot;.
                         </p>
                     )}
 

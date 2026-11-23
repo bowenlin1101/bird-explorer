@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { apiRequest } from "./api";
+import { useTimedMessage } from "./useTimedMessage";
 import BirdCard from "./components/BirdCard";
 import BirdSearch from "./components/BirdSearch";
 import Pagination from "./components/Pagination";
@@ -25,23 +26,20 @@ function App() {
     const [selectedBirdId, setSelectedBirdId] = useState(null);
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(false);
-    const [listMessage, setListMessage] = useState("");
+    const [listMessage, setListMessage] = useTimedMessage();
     // Result of a third-party login, passed back by the server in the URL.
-    const [loginNotice] = useState(() => {
-        const params = new URLSearchParams(window.location.search);
-        if (params.has("loginError")) return { error: true, text: params.get("loginError") };
-        if (params.has("login")) return { error: false, text: "Logged in with Beeceptor." };
-        return null;
-    });
+    const [oauthParams] = useState(() => new URLSearchParams(window.location.search));
+    const [loginError] = useState(() => oauthParams.get("loginError") ?? "");
+    const [loginSuccess] = useTimedMessage(oauthParams.has("login") ? "Logged in with Beeceptor." : "");
 
     const isAdmin = currentUser?.role === "admin";
 
     // Remove the login result from the address bar so a refresh doesn't repeat it.
     useEffect(() => {
-        if (loginNotice) {
+        if (oauthParams.size > 0) {
             window.history.replaceState(null, "", window.location.pathname);
         }
-    }, [loginNotice]);
+    }, [oauthParams]);
 
     useEffect(() => {
         // Restore the session from the JWT cookie, if there is one.
@@ -211,11 +209,8 @@ function App() {
 
             {activePage === "birds" ? (
                 <>
-                    {loginNotice && (
-                        <p className={loginNotice.error ? "form-error" : "form-success"} role="status">
-                            {loginNotice.text}
-                        </p>
-                    )}
+                    {loginError && <p className="form-error" role="alert">{loginError}</p>}
+                    {loginSuccess && <p className="form-success" role="status">{loginSuccess}</p>}
                     <h1>Bird Explorer</h1>
                     <section className="about" aria-label="About Bird Explorer">
                         <p>
@@ -225,10 +220,8 @@ function App() {
                         </p>
                         {!currentUser && (
                             <p>
-                                <button type="button" className="link-button" onClick={() => setShowAuthModal(true)}>
-                                    Log in or create a free account
-                                </button>{" "}
-                                to build your own lists, share them publicly, and review other people&apos;s lists.
+                                Log in to build your own lists, share them publicly, and review
+                                other people&apos;s lists.
                             </p>
                         )}
                     </section>

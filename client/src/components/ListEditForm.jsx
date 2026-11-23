@@ -2,8 +2,8 @@ import { useState } from "react";
 import { apiRequest } from "../api";
 import { LIST_DESCRIPTION_MAX_LENGTH, LIST_NAME_MAX_LENGTH } from "../limits";
 
-// Edit a list's name, description and visibility. Calls onSaved with the
-// updated list and a description of what changed.
+// Modal for editing a list's name, description and visibility. Calls onSaved
+// with the updated list and a description of what changed.
 function ListEditForm({ list, onSaved, onCancel }) {
     const [name, setName] = useState(list.name);
     const [description, setDescription] = useState(list.description ?? "");
@@ -63,44 +63,64 @@ function ListEditForm({ list, onSaved, onCancel }) {
     }
 
     return (
-        <form className="list-edit-form" onSubmit={handleSubmit}>
-            <label htmlFor="edit-list-name">List name (required)</label>
-            <input
-                id="edit-list-name"
-                value={name}
-                onChange={event => setName(event.target.value)}
-                maxLength={LIST_NAME_MAX_LENGTH}
-                required
-            />
-
-            <label htmlFor="edit-list-description">Description (optional)</label>
-            <textarea
-                id="edit-list-description"
-                value={description}
-                onChange={event => setDescription(event.target.value)}
-                maxLength={LIST_DESCRIPTION_MAX_LENGTH}
-            />
-
-            <label className="checkbox-label">
-                <input
-                    type="checkbox"
-                    checked={isPublic}
-                    onChange={event => setIsPublic(event.target.checked)}
-                />
-                Public (visible to everyone)
-            </label>
-
-            {error && <p className="form-error" role="alert">{error}</p>}
-
-            <div className="form-actions">
-                <button type="submit" disabled={saving}>
-                    {saving ? "Saving..." : "Save changes"}
+        <div
+            className="modal-backdrop"
+            onClick={event => {
+                if (event.target === event.currentTarget && !saving) onCancel();
+            }}
+        >
+            <section
+                className="add-list-modal"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="edit-list-title"
+            >
+                <button type="button" className="modal-close" onClick={onCancel} aria-label="Close">
+                    ×
                 </button>
-                <button type="button" onClick={onCancel} disabled={saving}>
-                    Cancel
-                </button>
-            </div>
-        </form>
+
+                <h2 id="edit-list-title">Edit list details</h2>
+
+                <form onSubmit={handleSubmit}>
+                    <label htmlFor="edit-list-name">List name (required)</label>
+                    <input
+                        id="edit-list-name"
+                        value={name}
+                        onChange={event => setName(event.target.value)}
+                        maxLength={LIST_NAME_MAX_LENGTH}
+                        required
+                    />
+
+                    <label htmlFor="edit-list-description">Description (optional)</label>
+                    <textarea
+                        id="edit-list-description"
+                        value={description}
+                        onChange={event => setDescription(event.target.value)}
+                        maxLength={LIST_DESCRIPTION_MAX_LENGTH}
+                    />
+
+                    <label className="checkbox-label">
+                        <input
+                            type="checkbox"
+                            checked={isPublic}
+                            onChange={event => setIsPublic(event.target.checked)}
+                        />
+                        Public (visible to everyone)
+                    </label>
+
+                    {error && <p className="form-error" role="alert">{error}</p>}
+
+                    <div className="modal-actions">
+                        <button type="button" className="secondary-button" onClick={onCancel} disabled={saving}>
+                            Cancel
+                        </button>
+                        <button type="submit" disabled={saving}>
+                            {saving ? "Saving..." : "Save changes"}
+                        </button>
+                    </div>
+                </form>
+            </section>
+        </div>
     );
 }
 

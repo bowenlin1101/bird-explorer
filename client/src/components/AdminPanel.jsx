@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { apiRequest } from "../api";
+import { useTimedMessage } from "../useTimedMessage";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "../limits";
 
 // Site maintenance panel: grant admin privilege and reset user passwords.
@@ -8,7 +9,7 @@ function AdminPanel() {
     const [users, setUsers] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
-    const [message, setMessage] = useState("");
+    const [message, setMessage] = useTimedMessage();
     const [resetUserId, setResetUserId] = useState(null);
     const [newPassword, setNewPassword] = useState("");
 

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { apiRequest } from "../api";
+import { useTimedMessage } from "../useTimedMessage";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "../limits";
 
 // Lets a logged-in user change their password. The server verifies the
@@ -10,7 +11,7 @@ function ChangePasswordModal({ onClose }) {
     const [confirmPassword, setConfirmPassword] = useState("");
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
-    const [message, setMessage] = useState("");
+    const [message, setMessage] = useTimedMessage();
 
     async function handleSubmit(event) {
         event.preventDefault();

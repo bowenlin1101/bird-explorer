@@ -1,6 +1,6 @@
 // Shows the birds of a list: English name, scientific name, region and IUCN.
 // Shared by the public list view and the user's own list view. When
-// onToggleSelect is given, each row gets a checkbox (used to remove birds).
+// onToggleSelect is given, clicking a row (or Enter/Space on it) selects it.
 function ListBirdsTable({ birds, selectedIds = [], onToggleSelect }) {
     if (birds.length === 0) {
         return <p>This list has no birds yet.</p>;
@@ -8,12 +8,31 @@ function ListBirdsTable({ birds, selectedIds = [], onToggleSelect }) {
 
     const selectable = typeof onToggleSelect === "function";
 
+    function rowProps(bird) {
+        if (!selectable) return {};
+
+        const selected = selectedIds.includes(bird.id);
+
+        return {
+            className: `selectable-row${selected ? " selected" : ""}`,
+            onClick: () => onToggleSelect(bird.id),
+            onKeyDown: event => {
+                if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    onToggleSelect(bird.id);
+                }
+            },
+            tabIndex: 0,
+            "aria-selected": selected,
+            "aria-label": `${selected ? "Deselect" : "Select"} ${bird.English_name}`
+        };
+    }
+
     return (
         <div className="list-birds-wrapper">
             <table className="list-birds-table">
                 <thead>
                     <tr>
-                        {selectable && <th scope="col"><span className="visually-hidden">Select</span></th>}
                         <th scope="col">English name</th>
                         <th scope="col">Scientific name</th>
                         <th scope="col">Region</th>
@@ -23,17 +42,7 @@ function ListBirdsTable({ birds, selectedIds = [], onToggleSelect }) {
 
                 <tbody>
                     {birds.map(bird => (
-                        <tr key={bird.id} className={selectedIds.includes(bird.id) ? "selected" : ""}>
-                            {selectable && (
-                                <td>
-                                    <input
-                                        type="checkbox"
-                                        checked={selectedIds.includes(bird.id)}
-                                        onChange={() => onToggleSelect(bird.id)}
-                                        aria-label={`Select ${bird.English_name}`}
-                                    />
-                                </td>
-                            )}
+                        <tr key={bird.id} {...rowProps(bird)}>
                             <td>{bird.English_name}</td>
                             <td><em>{bird.Scientific_name}</em></td>
                             <td>{bird.Range || "Unknown"}</td>

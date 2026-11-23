@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { apiRequest } from "../api";
+import { useTimedMessage } from "../useTimedMessage";
 import { REVIEW_COMMENT_MAX_LENGTH } from "../limits";
 
 const RATINGS = [1, 2, 3, 4, 5];
@@ -21,7 +22,7 @@ function ListReviews({ list, currentUser, isListOwner = false, onUpdate }) {
     const [comment, setComment] = useState("");
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
-    const [message, setMessage] = useState("");
+    const [message, setMessage] = useTimedMessage();
 
     const myReview = list.reviews.find(review => review.isMine);
 

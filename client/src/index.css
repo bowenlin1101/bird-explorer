@@ -960,13 +960,6 @@ main {
   cursor: pointer;
 }
 
-.list-edit-form {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  max-width: 500px;
-  margin: 1rem 0;
-}
 
 .checkbox-label {
   display: flex;
@@ -981,9 +974,6 @@ main {
   gap: 0.5rem;
 }
 
-.list-birds-table tr.selected {
-  background: #e8f5e9;
-}
 
 .visually-hidden {
   position: absolute;
@@ -1045,12 +1035,68 @@ main {
   line-height: 1.5;
 }
 
-.link-button {
-  background: none;
-  border: none;
-  padding: 0;
-  color: #1f6f3f;
-  text-decoration: underline;
+
+/* ===== Buttons, modal actions and selectable rows ===== */
+.secondary-button {
+  padding: 0.65rem 1rem;
+  border: 1px solid #cbd8c8;
+  border-radius: 7px;
+  background: #fff;
+  color: #275b37;
   font: inherit;
+  font-weight: 600;
   cursor: pointer;
+}
+
+.secondary-button:hover:not(:disabled) {
+  background: #e5f0e3;
+}
+
+.secondary-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.list-owner-actions {
+  flex-shrink: 0;
+}
+
+/* Checkboxes inside modals keep their natural size. */
+.add-list-modal input[type="checkbox"] {
+  width: auto;
+  margin: 0;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.modal-actions button {
+  flex: 1;
+}
+
+.list-birds-table tr.selectable-row {
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.list-birds-table tr.selectable-row:hover td {
+  background: #f1f7ef;
+}
+
+.list-birds-table tr.selectable-row.selected td {
+  background: #dcefd9;
+}
+
+.list-birds-table tr.selectable-row.selected td:first-child {
+  box-shadow: inset 4px 0 0 #2e7d32;
+  font-weight: 600;
+}
+
+.list-birds-table tr.selectable-row:focus-visible {
+  outline: 2px solid #2e7d32;
+  outline-offset: -2px;
 }
