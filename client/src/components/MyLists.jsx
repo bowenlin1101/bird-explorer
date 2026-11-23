@@ -29,9 +29,12 @@ function ListCard({ list, showPrivacy, onOpen }) {
     );
 }
 
-// The logged-in user's lists plus other users' public lists. Opening a list
-// shows its details; owners can edit, remove birds from, and delete it.
-function MyLists({ currentUser }) {
+// Lists page. Logged-in users see their own lists plus other users' public
+// lists; visitors who are not logged in see public lists only (read-only).
+// Opening a list shows its details; owners can edit, remove birds from, and
+// delete it. initialListId opens a list straight away (from the start page),
+// and its back button then calls onReturnToStart.
+function MyLists({ currentUser, initialListId = null, onReturnToStart }) {
     const [lists, setLists] = useState([]);
     const [activeList, setActiveList] = useState(null);
     const [editing, setEditing] = useState(false);
@@ -43,8 +46,12 @@ function MyLists({ currentUser }) {
 
     const currentUserId = currentUser?.id ?? currentUser?.sub;
 
+    const [openedFromStart, setOpenedFromStart] = useState(initialListId !== null);
+
     function isOwner(list) {
-        return String(list.ownerId) === String(currentUserId);
+        return Boolean(currentUser) &&
+            list.ownerId !== undefined &&
+            String(list.ownerId) === String(currentUserId);
     }
 
     const myLists = lists.filter((list) => isOwner(list));
@@ -52,7 +59,8 @@ function MyLists({ currentUser }) {
 
     async function loadLists() {
         try {
-            setLists(await apiRequest("/lists"));
+            // Visitors can only read the public list endpoints.
+            setLists(await apiRequest(currentUser ? "/lists" : "/open/lists"));
         } catch (err) {
             setError(err.message);
         } finally {
@@ -60,21 +68,29 @@ function MyLists({ currentUser }) {
         }
     }
 
-    useEffect(() => {
-        loadLists();
-    }, []);
-
     function showMessage(text) {
         setError("");
         setMessage(text);
     }
 
     function closeList() {
+        // A list opened from the start page goes back to the start page (2.d).
+        if (openedFromStart) {
+            onReturnToStart();
+            return;
+        }
+
         setActiveList(null);
         setEditing(false);
         setSelectedBirdIds([]);
         setError("");
         setMessage("");
+    }
+
+    // Opening from this page's own grid: Back returns here, not to the start page.
+    function openFromGrid(listId) {
+        setOpenedFromStart(false);
+        handleOpenList(listId);
     }
 
     async function handleOpenList(listId) {
@@ -84,13 +100,22 @@ function MyLists({ currentUser }) {
         setEditing(false);
 
         try {
-            setActiveList(await apiRequest(`/lists/${listId}`));
+            setActiveList(await apiRequest(currentUser ? `/lists/${listId}` : `/open/lists/${listId}`));
         } catch (err) {
             // The list may have been deleted or made private by its owner.
             setError(err.message);
             loadLists();
         }
     }
+
+    // Load the overview on arrival, and open the list chosen on the start page.
+    useEffect(() => {
+        loadLists();
+
+        if (initialListId !== null) {
+            handleOpenList(initialListId);
+        }
+    }, []); // eslint-disable-line react-hooks/exhaustive-deps -- run once on mount
 
     // Apply a saved list to both the detail view and the overview.
     function applyUpdatedList(updated) {
@@ -176,7 +201,7 @@ function MyLists({ currentUser }) {
             {activeList ? (
                 <div className="list-details">
                     <button type="button" className="back-button" onClick={closeList}>
-                        ← Back to Lists
+                        {openedFromStart ? "← Back to start page" : "← Back to Lists"}
                     </button>
 
                     <div className="list-header">
@@ -278,13 +303,14 @@ function MyLists({ currentUser }) {
                 </div>
             ) : (
                 <>
+                    {currentUser && (
                     <section className="list-section">
                         <h2>My Lists ({myLists.length} of {MAX_LISTS_PER_USER})</h2>
 
                         {myLists.length > 0 ? (
                             <div className="my-lists-grid">
                                 {myLists.map((list) => (
-                                    <ListCard key={list.id} list={list} showPrivacy onOpen={handleOpenList} />
+                                    <ListCard key={list.id} list={list} showPrivacy onOpen={openFromGrid} />
                                 ))}
                             </div>
                         ) : (
@@ -294,18 +320,25 @@ function MyLists({ currentUser }) {
                             </p>
                         )}
                     </section>
+                    )}
 
                     <section className="list-section">
-                        <h2>Public Lists by Others</h2>
+                        <h2>{currentUser ? "Public Lists by Others" : "Public Lists"}</h2>
+
+                        {!currentUser && (
+                            <p className="feedback-hint">
+                                Log in to create your own lists and review lists.
+                            </p>
+                        )}
 
                         {otherLists.length > 0 ? (
                             <div className="my-lists-grid">
                                 {otherLists.map((list) => (
-                                    <ListCard key={list.id} list={list} onOpen={handleOpenList} />
+                                    <ListCard key={list.id} list={list} onOpen={openFromGrid} />
                                 ))}
                             </div>
                         ) : (
-                            <p>No public lists from other users yet.</p>
+                            <p>{currentUser ? "No public lists from other users yet." : "No public lists yet."}</p>
                         )}
                     </section>
                 </>

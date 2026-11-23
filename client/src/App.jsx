@@ -24,6 +24,8 @@ function App() {
     const [page, setPage] = useState(1);
     const [pagination, setPagination] = useState(null);
     const [selectedBirdId, setSelectedBirdId] = useState(null);
+    // A public list chosen on the start page, opened on the Lists page.
+    const [listToOpen, setListToOpen] = useState(null);
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(false);
     const [listMessage, setListMessage] = useTimedMessage();
@@ -149,7 +151,10 @@ function App() {
                     <button
                         type="button"
                         className={activePage === "lists" ? "nav-button active" : "nav-button"}
-                        onClick={() => setActivePage("lists")}
+                        onClick={() => {
+                            setListToOpen(null);
+                            setActivePage("lists");
+                        }}
                     >
                         Lists
                     </button>
@@ -225,7 +230,12 @@ function App() {
                             </p>
                         )}
                     </section>
-                    <PublicLists currentUser={currentUser} />
+                    <PublicLists
+                        onOpenList={(listId) => {
+                            setListToOpen(listId);
+                            setActivePage("lists");
+                        }}
+                    />
                     <BirdSearch onSearch={handleSearch} />
 
                     {error && <p role="alert">{error}</p>}
@@ -314,7 +324,16 @@ function App() {
             ) : activePage === "admin" && isAdmin ? (
                 <AdminPanel />
             ) : (
-                currentUser ? <MyLists currentUser={currentUser} /> : <p>Please log in to view your lists.</p>
+                <MyLists
+                    // Remount when the user or requested list changes so data reloads.
+                    key={`${currentUser?.id ?? "guest"}-${listToOpen ?? "none"}`}
+                    currentUser={currentUser}
+                    initialListId={listToOpen}
+                    onReturnToStart={() => {
+                        setListToOpen(null);
+                        setActivePage("birds");
+                    }}
+                />
             )}
             
             </main>

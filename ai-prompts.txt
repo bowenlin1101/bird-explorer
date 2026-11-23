@@ -41,3 +41,8 @@ Login button... status doesn't disappear after 5 seconds... click on the whole l
 details button and page looks kind of bad. Can you fix these things?"
   Round 10 - UI fixes: client/src/useTimedMessage.js, ListEditForm.jsx as a modal, clickable rows in
             ListBirdsTable.jsx, removed duplicate login link in App.jsx, button/row styles in index.css.
+Prompt: "make the recent public lists take you to the lists page with it opened. I don't want an embed of the
+duplicate information. This means that people who aren't logged in should be able to view public lists but not
+give reviews or comments"
+  Round 11 - Public list opens on Lists page: PublicLists.jsx (summary cards only), MyLists.jsx guest
+            read-only mode and initialListId, App.jsx navigation, createdAt in routes/publicLists.js.

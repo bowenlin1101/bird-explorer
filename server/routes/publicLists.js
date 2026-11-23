@@ -47,6 +47,8 @@ router.get("/:id", (req, res) => {
     res.json({
         ...toPublicSummary(list),
         description: list.description,
+        createdAt: list.createdAt,
+        private: false,
         reviews: list.reviews.map(review => toReviewView(review)),
         birds: getListBirds(list).map(bird => ({
             id: bird.id,

@@ -920,8 +920,7 @@ main {
   gap: 1rem;
 }
 
-.public-list-card,
-.public-list-detail {
+.public-list-card {
   background: #fff;
   border: 1px solid #ddd;
   border-radius: 8px;
