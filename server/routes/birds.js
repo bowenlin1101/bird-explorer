@@ -5,6 +5,7 @@
 const express = require("express");
 const { PAGE_SIZE, LIMITS, IUCN_CODES } = require("../config");
 const { sendError, sanitizeText } = require("../utils/http");
+const { findBirdImages } = require("../services/imageSearch");
 const { birds, birdEntries, searchIndex, normalizeForSearch, isValidBirdId, parseSearch } = require("../services/birdStore");
 
 const router = express.Router();
@@ -132,6 +133,22 @@ router.get("/birds/:id", (req, res) => {
     }
 
     res.json({ id, ...birds[id] });
+});
+
+// Up to 5 images of the bird from the Webtech image API.
+router.get("/birds/:id/images", async (req, res) => {
+    const id = req.params.id.toUpperCase();
+
+    if (!isValidBirdId(id)) {
+        return sendError(res, 404, "Bird not found or invalid bird ID");
+    }
+
+    try {
+        res.json(await findBirdImages(id, birds[id].English_name));
+    } catch (error) {
+        console.error("Image search failed:", error.message);
+        sendError(res, 502, "The image service is unavailable right now. Please try again later.");
+    }
 });
 
 

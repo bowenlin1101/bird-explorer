@@ -16,6 +16,12 @@ module.exports = {
     PUBLIC_LIST_LIMIT: 10,
     SEARCH_MIN_LENGTH: 4,
 
+    // Webtech image search API (see .env.example).
+    IMAGE_API_URL: (process.env.IMAGE_API_URL || "").replace(/\/+$/, ""),
+    IMAGE_LIMIT: 5,
+    IMAGE_API_TIMEOUT_MS: 5000,
+    IMAGE_CACHE_MS: 60 * 60 * 1000,
+
     LIMITS: {
         search: 100,
         listName: 20,

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { apiRequest } from "../api";
+import BirdImages from "./BirdImages";
 
 function BirdDetailsModal({ birdId, onClose }) {
     const [bird, setBird] = useState(null);
@@ -67,6 +68,8 @@ function BirdDetailsModal({ birdId, onClose }) {
                         <p>
                             <em>{bird.Scientific_name}</em>
                         </p>
+
+                        <BirdImages birdId={bird.id} birdName={bird.English_name} />
 
                         <dl>
                             {Object.entries(bird).map(([key, value]) => (
