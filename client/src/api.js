@@ -4,7 +4,9 @@
 // handling and error parsing live in one place.
 // ============================================================================
 
-export const API_BASE = "/api";
+// Relative (no leading slash) so requests go to <app address>/api, which also
+// works when the app is served under a sub-path like /lab4/.
+export const API_BASE = "api";
 
 // Sends a request and returns the parsed JSON body (or null for 204).
 // Throws an Error whose message is the server's error text.

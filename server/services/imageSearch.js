@@ -6,7 +6,16 @@
 // e.g. "AMERICAN ROBIN".
 // ============================================================================
 
-const { IMAGE_API_URL, IMAGE_LIMIT, IMAGE_API_TIMEOUT_MS, IMAGE_CACHE_MS } = require("../config");
+const {
+    IMAGE_API_URL,
+    IMAGE_LIMIT,
+    IMAGE_API_TIMEOUT_MS,
+    IMAGE_CACHE_MS,
+    IMAGE_MAX_BYTES
+} = require("../config");
+
+// Image formats the API documents; anything else (e.g. SVG) is refused.
+const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/gif", "image/webp"]);
 
 // Results per bird, so repeated views don't call the API again.
 const cache = new Map();
@@ -62,10 +71,10 @@ function findSpeciesFolder(results, keywords, englishName) {
     });
 }
 
-// Returns { images: [{ url, fileName }] } with up to IMAGE_LIMIT images
-// (empty when the species is not in the image collection). Throws when the
-// image API cannot be reached.
-async function findBirdImages(birdId, englishName) {
+// Looks up (and caches) up to IMAGE_LIMIT images for a bird, including their
+// upstream URLs. Returns { images: [{ url, fileName }] }; empty when the
+// species is not in the image collection. Throws when the API is unreachable.
+async function lookupImages(birdId, englishName) {
     const cached = cache.get(birdId);
     if (cached && cached.expires > Date.now()) return cached.value;
 
@@ -94,4 +103,40 @@ async function findBirdImages(birdId, englishName) {
     return value;
 }
 
-module.exports = { findBirdImages };
+// Image list sent to the browser: numbered entries only. The browser loads
+// each image through our server (GET /api/birds/:id/images/:index), so pages
+// served over HTTPS never request the image API's plain-HTTP links directly.
+async function findBirdImages(birdId, englishName) {
+    const { images } = await lookupImages(birdId, englishName);
+    return { images: images.map((image, index) => ({ index, fileName: image.fileName })) };
+}
+
+// Fetches one image of a bird for streaming to the browser. Only URLs that the
+// image API returned for this bird are fetched, so the route cannot be used
+// to make the server request arbitrary addresses. Returns null if not found.
+async function fetchBirdImage(birdId, englishName, index) {
+    const { images } = await lookupImages(birdId, englishName);
+    const image = images[index];
+    if (!image) return null;
+
+    const response = await fetch(image.url, { signal: AbortSignal.timeout(IMAGE_API_TIMEOUT_MS) });
+    const contentType = (response.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+
+    if (!response.ok || !ALLOWED_IMAGE_TYPES.has(contentType)) {
+        throw new Error(`Image request failed (HTTP ${response.status}, ${contentType || "no type"})`);
+    }
+
+    const length = Number(response.headers.get("content-length") ?? 0);
+    if (length > IMAGE_MAX_BYTES) {
+        throw new Error("Image is too large");
+    }
+
+    const data = Buffer.from(await response.arrayBuffer());
+    if (data.length > IMAGE_MAX_BYTES) {
+        throw new Error("Image is too large");
+    }
+
+    return { contentType, data };
+}
+
+module.exports = { findBirdImages, fetchBirdImage };

@@ -3,9 +3,9 @@
 // ============================================================================
 
 const express = require("express");
-const { PAGE_SIZE, LIMITS, IUCN_CODES } = require("../config");
+const { PAGE_SIZE, LIMITS, IUCN_CODES, IMAGE_LIMIT } = require("../config");
 const { sendError, sanitizeText } = require("../utils/http");
-const { findBirdImages } = require("../services/imageSearch");
+const { findBirdImages, fetchBirdImage } = require("../services/imageSearch");
 const { birds, birdEntries, searchIndex, normalizeForSearch, isValidBirdId, parseSearch } = require("../services/birdStore");
 
 const router = express.Router();
@@ -148,6 +148,39 @@ router.get("/birds/:id/images", async (req, res) => {
     } catch (error) {
         console.error("Image search failed:", error.message);
         sendError(res, 502, "The image service is unavailable right now. Please try again later.");
+    }
+});
+
+// One image of the bird, streamed through this server (see imageSearch.js).
+router.get("/birds/:id/images/:index", async (req, res) => {
+    const id = req.params.id.toUpperCase();
+    const index = Number(req.params.index);
+
+    if (!isValidBirdId(id)) {
+        return sendError(res, 404, "Bird not found or invalid bird ID");
+    }
+
+    if (!Number.isInteger(index) || index < 0 || index >= IMAGE_LIMIT) {
+        return sendError(res, 400, `Image index must be a whole number from 0 to ${IMAGE_LIMIT - 1}`);
+    }
+
+    try {
+        const image = await fetchBirdImage(id, birds[id].English_name, index);
+
+        if (!image) {
+            return sendError(res, 404, "Image not found");
+        }
+
+        res.set({
+            "Content-Type": image.contentType,
+            "Cache-Control": "public, max-age=86400",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "default-src 'none'; sandbox"
+        });
+        res.send(image.data);
+    } catch (error) {
+        console.error("Image fetch failed:", error.message);
+        sendError(res, 502, "Could not load this image from the image service");
     }
 });
 

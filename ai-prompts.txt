@@ -49,3 +49,7 @@ give reviews or comments"
 Prompt: (pasted the Webtech image search API documentation, A3) - add the 5-image scrollable view.
   Round 12 - Bird photos (req 2.c.ii): server/services/imageSearch.js, GET /api/birds/:id/images in
             server/routes/birds.js, IMAGE_API_URL in .env.example, client/src/components/BirdImages.jsx.
+Prompt: "I want a similar setup to lab3" (nginx config proxying /lab3/ to 127.0.0.1:8080 over HTTPS).
+  Round 13 - Serve under a sub-path behind nginx: relative base in client/vite.config.js, relative API_BASE
+            in client/src/api.js, images streamed through GET /api/birds/:id/images/:index
+            (server/services/imageSearch.js, server/routes/birds.js) so HTTPS pages can show them.

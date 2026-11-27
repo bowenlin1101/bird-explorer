@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { apiRequest } from "../api";
+import { API_BASE, apiRequest } from "../api";
 
 // Horizontally scrollable row of up to 5 images of a bird from the Webtech
-// image API (fetched through our server). Loads separately from the bird's
+// image API. Each image is loaded through our server, so it also works when
+// the site is served over HTTPS. Loads separately from the bird's
 // details so a slow or unavailable image service never blocks them.
 function BirdImages({ birdId, birdName }) {
     const [images, setImages] = useState([]);
@@ -40,8 +41,8 @@ function BirdImages({ birdId, birdName }) {
                 <div className="bird-images-scroller" tabIndex={0}>
                     {images.map((image, index) => (
                         <img
-                            key={image.url}
-                            src={image.url}
+                            key={image.index}
+                            src={`${API_BASE}/birds/${encodeURIComponent(birdId)}/images/${image.index}`}
                             alt={`${birdName}, photo ${index + 1} of ${images.length}`}
                             loading="lazy"
                         />

@@ -21,6 +21,7 @@ module.exports = {
     IMAGE_LIMIT: 5,
     IMAGE_API_TIMEOUT_MS: 5000,
     IMAGE_CACHE_MS: 60 * 60 * 1000,
+    IMAGE_MAX_BYTES: 10 * 1024 * 1024,
 
     LIMITS: {
         search: 100,
